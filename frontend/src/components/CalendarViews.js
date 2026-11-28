@@ -32,12 +32,10 @@ export function startOfWeek(date) {
 }
 export function addDays(date, n) { const d = new Date(date); d.setDate(d.getDate() + n); return d; }
 
-// Sunday is only shown in the week grid during October and November
-// (getMonth() is 0-indexed: 9 = octubre, 10 = noviembre). Any other month,
-// the week is trimmed to Monday–Saturday.
-function isSundayVisibleMonth(date) {
-  const m = date.getMonth();
-  return m === 9 || m === 10;
+// Domingo visible todos los meses (pedido del usuario, 2026-11-27). Antes solo
+// salía en octubre y noviembre; se deja la función por si vuelve a limitarse.
+function isSundayVisibleMonth(_date) {
+  return true;
 }
 
 // Allow events to provide an explicit `color` (e.g. reservation status) that overrides category color.
@@ -648,7 +646,7 @@ export const WeekView = React.forwardRef(function WeekView({ anchor, activities,
 
   const start = startOfWeek(anchor);
   const allDays = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  // Sunday (index 6) only stays in the grid during octubre/noviembre.
+  // Domingo (índice 6): se muestra si isSundayVisibleMonth lo permite (hoy, todos los meses).
   const showSunday = isSundayVisibleMonth(allDays[6]);
   const days = showSunday ? allDays : allDays.slice(0, 6);
 
@@ -797,7 +795,7 @@ export function MonthView({ anchor, activities, onEventClick, onSlotClick, onEve
   const [dragEv, setDragEv] = React.useState(null);
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const gridStart = startOfWeek(first);
-  // Domingo solo se muestra en octubre/noviembre; el resto del año el mes se
+  // Domingo según isSundayVisibleMonth (hoy, todos los meses); si se apaga, el mes se
   // arma con semanas de 6 días (lunes-sábado).
   const showSunday = isSundayVisibleMonth(anchor);
   const WEEKS = 6;
