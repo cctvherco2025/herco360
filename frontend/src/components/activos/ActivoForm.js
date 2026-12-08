@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Loader2, Camera, X, Search } from 'lucide-react';
+import { Loader2, Camera, X, CalendarClock } from 'lucide-react';
 import api from '@/lib/api';
 import { compressImage } from '@/lib/flosPhoto';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
@@ -9,7 +10,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/recorridos/RecorridoWizard';
-import { CategoriaIcono } from '@/components/activos/comunes';
 
 export const DIALOG_CLS = 'w-[min(620px,100%)] max-w-none p-0 overflow-hidden flex flex-col rounded-[22px] max-h-[92vh] '
   + 'max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none';
@@ -78,25 +78,28 @@ const vacio = (categoria_id, extra = {}) => ({
 
 /* Registrar o editar un activo. `activo` = edición; `inicial` = valores para
    uno nuevo (p. ej. { categoria_id: 'camara', padre_id, posicion } desde la ficha del NVR). */
-export default function ActivoForm({ open, onOpenChange, meta, activo, inicial, onSaved }) {
+export default function ActivoForm({ open, onOpenChange, meta, activo, inicial, onSaved, ofrecerProgramar = false }) {
   const editando = !!activo;
+  const navigate = useNavigate();
   const editables = useMemo(() => (meta?.categorias || []).filter((c) => c.puede_editar), [meta]);
   const [form, setForm] = useState(vacio(''));
   const [foto, setFoto] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [buscar, setBuscar] = useState('');
+  // al registrar: seguir directo a programar su mantenimiento
+  const [programarAhora, setProgramarAhora] = useState(true);
+  const conProgramar = ofrecerProgramar && !editando;
 
   useEffect(() => {
     if (!open) return;
     setFoto(null);
-    setBuscar('');
+    setProgramarAhora(true);
     if (activo) {
       setForm({
         categoria_id: activo.categoria_id, nombre: activo.nombre || '', sucursal: activo.sucursal || '', ubicacion: activo.ubicacion || '',
         padre_id: activo.padre_id || '', posicion: activo.posicion ?? '', notas: activo.notas || '', datos: { ...(activo.datos || {}) },
       });
     } else {
-      setForm(vacio(inicial?.categoria_id || (editables.length === 1 ? editables[0].id : ''), inicial));
+      setForm(vacio(inicial?.categoria_id || editables[0]?.id || '', inicial));
     }
     // solo al abrir: `inicial` suele ser un objeto nuevo en cada render del padre
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,7 +119,7 @@ export default function ActivoForm({ open, onOpenChange, meta, activo, inicial, 
   };
 
   const guardar = async () => {
-    if (!cat) { toast.error('Elige la categoría'); return; }
+    if (!cat) { toast.error('Elige el tipo de equipo'); return; }
     if (cat.padre_id && !form.padre_id) { toast.error(`Elige el ${cat.padre?.nombre || 'activo'} al que pertenece`); return; }
     if (cat.posicion_label && !form.posicion) { toast.error(`Indica el ${cat.posicion_label.toLowerCase()}`); return; }
     if (!cat.padre_id && !form.sucursal) { toast.error('Selecciona la sucursal'); return; }
@@ -141,24 +144,20 @@ export default function ActivoForm({ open, onOpenChange, meta, activo, inicial, 
         toast.success(`Registrado: ${data.codigo}`);
       }
       onOpenChange(false);
-      onSaved?.(data);
+      onSaved?.(data, { programar: conProgramar && programarAhora });
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'No se pudo guardar');
     } finally { setSaving(false); }
   };
 
   const elegirCategoria = !editando && !inicial?.categoria_id && editables.length > 1;
-  // buscador de categoría: sin acentos ni mayúsculas, por nombre, plural, prefijo o descripción
-  const norm = (x) => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const t = norm(buscar.trim());
-  const encontradas = t ? editables.filter((c) => [c.nombre, c.plural, c.prefijo, c.descripcion].some((v) => norm(v).includes(t))) : editables;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={DIALOG_CLS}>
         <DialogHeader className="px-6 pt-6 pb-2 text-left">
           <DialogTitle className="font-heading text-xl">
-            {editando ? `Editar ${activo.codigo}` : cat && !elegirCategoria ? `Registrar activo · ${cat.nombre}` : 'Registrar activo'}
+            {editando ? `Editar ${activo.codigo}` : cat && !elegirCategoria ? `Registrar ${cat.nombre}` : 'Registrar equipo'}
           </DialogTitle>
           <DialogDescription>
             {editando ? 'El código no cambia. Cada cambio queda en el historial del activo.' : `El código${cat ? ` (${cat.prefijo}-001…)` : ''} lo asigna la plataforma al guardar.`}
@@ -166,26 +165,22 @@ export default function ActivoForm({ open, onOpenChange, meta, activo, inicial, 
         </DialogHeader>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-4 space-y-5">
+          {/* sin categorías a la vista: solo el tipo, ya elegido (de él sale el código) */}
           {elegirCategoria && (
             <div className="space-y-1.5">
-              <Label htmlFor="activo-buscar-cat">Categoría<span className="text-[#dc2626]"> *</span></Label>
-              <div className="relative">
-                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input id="activo-buscar-cat" value={buscar} onChange={(e) => setBuscar(e.target.value)}
-                  placeholder="Buscar categoría…" className="h-10 pl-9" data-testid="activo-buscar-cat" />
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[200px] overflow-y-auto p-0.5" role="radiogroup" aria-label="Categoría">
-                {!encontradas.length && <p className="col-span-full text-sm text-muted-foreground py-2">Ninguna categoría coincide.</p>}
-                {encontradas.map((c) => (
-                  <button key={c.id} type="button" role="radio" aria-checked={form.categoria_id === c.id}
-                    onClick={() => setForm(vacio(c.id))} data-testid={`activo-cat-${c.prefijo}`}
-                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold text-left transition-colors ${form.categoria_id === c.id
-                      ? 'border-[#00a5df] bg-[rgba(0,165,223,0.1)] text-[#1e395e] dark:text-[#3cbef6]' : 'bg-card text-muted-foreground hover:text-foreground'}`}>
-                    <CategoriaIcono icono={c.icono} className="h-4 w-4 shrink-0" /> <span className="truncate">{c.nombre}</span>
-                  </button>
-                ))}
-              </div>
+              <Label htmlFor="activo-tipo">Tipo de equipo</Label>
+              <NativeSelect id="activo-tipo" value={form.categoria_id} onChange={(v) => setForm(vacio(v))} data-testid="activo-tipo">
+                {editables.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </NativeSelect>
             </div>
+          )}
+          {/* si falta el tipo, quien administra Activos lo crea en Tipos de equipo */}
+          {!editando && meta?.admin && (
+            <p className={`${elegirCategoria ? "-mt-3 " : ""}text-xs text-muted-foreground`} data-testid="activo-falta-tipo">
+              ¿Falta un tipo?{' '}
+              <button type="button" onClick={() => { onOpenChange(false); navigate('/activos/categorias'); }}
+                className="font-semibold text-[#00a5df] hover:underline">Crear en Tipos de equipo</button>
+            </p>
           )}
 
           {cat && (
@@ -270,6 +265,19 @@ export default function ActivoForm({ open, onOpenChange, meta, activo, inicial, 
                   )}
                 </div>
               )}
+
+              {conProgramar && (
+                <button type="button" role="switch" aria-checked={programarAhora} onClick={() => setProgramarAhora((v) => !v)} data-testid="activo-programar-ahora"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left hover:bg-muted/30">
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 text-sm font-medium"><CalendarClock className="h-4 w-4 text-[#00a5df]" /> Programar su mantenimiento ahora</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">Al guardar se abre la ventana para programarlo.</span>
+                  </span>
+                  <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${programarAhora ? 'bg-[#1e395e]' : 'bg-muted-foreground/30'}`}>
+                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${programarAhora ? 'left-[22px]' : 'left-0.5'}`} />
+                  </span>
+                </button>
+              )}
             </>
           )}
         </div>
@@ -277,7 +285,7 @@ export default function ActivoForm({ open, onOpenChange, meta, activo, inicial, 
         <DialogFooter className="px-6 py-4 border-t gap-2 sm:gap-2 flex-row justify-end">
           <Button variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">Cancelar</Button>
           <Button onClick={guardar} disabled={saving || !cat} className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white min-w-[120px]" data-testid="activo-guardar">
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editando ? 'Guardar cambios' : 'Registrar'}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editando ? 'Guardar cambios' : conProgramar && programarAhora ? 'Guardar y programar' : 'Registrar'}
           </Button>
         </DialogFooter>
       </DialogContent>

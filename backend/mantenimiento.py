@@ -1374,18 +1374,88 @@ async def agenda(start: str, end: str, user=Depends(get_current_user)):
     return serialize_doc({'ahora': _ahora(), 'mantenimientos': out})
 
 
+# ── Mantenimiento programado por equipo (lista de Equipos y ficha) ──
+async def _programados(user, activo_ids):
+    """{activo_id: [plan…]} con lo que tiene programado cada activo: plan,
+    cada cuánto, checklist, quién lo hace, avisos y el próximo mantenimiento
+    (la tarea abierta más cercana o, si no hay, la del próximo ciclo)."""
+    ids = set(activo_ids)
+    if not ids:
+        return {}
+    planes = await db.mant_planes.find({'definiciones.activo_id': {'$in': list(ids)}, 'estado': {'$in': ['activa', 'pausada']}},
+                                       {'_id': 0}).to_list(1000)
+    if not planes:
+        return {}
+    abiertas = {}
+    for t in await db.mant_tareas.find({'plan_id': {'$in': [p['id'] for p in planes]}, 'estado': {'$in': list(ABIERTAS)}},
+                                       {'_id': 0, 'respuestas': 0, 'checklist.items': 0}).sort('vence_en', 1).to_list(5000):
+        abiertas.setdefault((t['plan_id'], t['definicion_id']), t)
+    checklists = {c['id']: c['nombre'] for c in await db.mant_checklists.find(
+        {'id': {'$in': list({d['checklist_id'] for p in planes for d in p.get('definiciones', [])})}}, {'_id': 0, 'id': 1, 'nombre': 1}).to_list(1000)}
+    gente = await _nombres([p['supervisor_id'] for p in planes] + [_responsable_actual(p) for p in planes])
+    persona = lambda uid: {'id': uid, 'name': (gente.get(uid) or {}).get('name', '—')} if uid else None
+    ahora = _ahora()
+    out = {}
+    for p in planes:
+        gestiona = await _puede_gestionar_plan(user, p)
+        ini = date.fromisoformat(p['inicio'])
+        ult = motor.ultimo_ciclo(ini, p['frecuencia'], p.get('intervalo_dias'), p.get('fin_tipo'), p.get('fin_valor'))
+        rep = {(r['ciclo'], r['definicion_id']): r for r in p.get('reprogramaciones', [])}
+        n = max(int(p.get('ciclo_actual') or 0), int(p.get('saltar_hasta') or 0)) + 1
+        for d in p.get('definiciones', []):
+            if d['activo_id'] not in ids or not d.get('activa', True):
+                continue
+            t = abiertas.get((p['id'], d['id']))
+            prox = None
+            if t:
+                prox = {'fecha': t['fecha'], 'disponible_desde': t['disponible_desde'], 'vence_en': t['vence_en'], 'tarea_id': t['id'],
+                        'ciclo': t['ciclo_numero'], 'estado': t['estado'], 'vencida': t['estado'] == 'pendiente' and t['vence_en'] <= ahora,
+                        'reprogramada': bool(t.get('reprogramaciones')), 'fecha_original': (t.get('reprogramaciones') or [{}])[0].get('de')}
+            elif p['estado'] == 'activa' and (ult is None or n <= ult):
+                a_ini, a_fin = motor.rango_ciclo(ini, p['frecuencia'], p.get('intervalo_dias'), n)
+                r = rep.get((n, d['id']))
+                fecha, disp, vence = motor.tiempos_tarea(a_ini, a_fin, d, r)
+                prox = {'fecha': fecha.isoformat(), 'disponible_desde': disp, 'vence_en': vence, 'tarea_id': None, 'ciclo': n,
+                        'estado': 'futura', 'vencida': False, 'reprogramada': bool(r),
+                        'fecha_original': motor.tiempos_tarea(a_ini, a_fin, d)[0].isoformat() if r else None}
+            out.setdefault(d['activo_id'], []).append({
+                'plan_id': p['id'], 'plan_numero': p['numero'], 'plan_nombre': p['nombre'], 'plan_estado': p['estado'],
+                'frecuencia': p['frecuencia'], 'intervalo_dias': p.get('intervalo_dias'), 'definicion_id': d['id'],
+                'checklist': checklists.get(d['checklist_id'], '—'), 'checklist_id': d['checklist_id'],
+                'responsable': persona(_responsable_actual(p)), 'supervisor': persona(p['supervisor_id']),
+                'hora': d.get('hora'), 'horas_plazo': d.get('horas_plazo'), 'aviso_previo_dias': d.get('aviso_previo_dias', 0),
+                'recordatorio_horas': d.get('recordatorio_horas', 0), 'acepta_tardias': d.get('acepta_tardias', False),
+                'proximo': prox, 'puede_gestionar': gestiona,
+            })
+    for lst in out.values():  # el más cercano primero
+        lst.sort(key=lambda x: (x['proximo'] is None, (x['proximo'] or {}).get('disponible_desde') or ''))
+    return out
+
+
+@router.get('/equipos')
+async def equipos(user=Depends(require_modulo('activos'))):
+    """Lo programado de cada activo en uso que la persona ve (lista de Equipos)."""
+    _, visibles, _ = await routes_activos._acceso(user)
+    ids = [a['id'] for a in await db.activos.find({'categoria_id': {'$in': [c['id'] for c in visibles]}, 'estado': 'activo'},
+                                                   {'_id': 0, 'id': 1}).to_list(5000)]
+    return serialize_doc({'ahora': _ahora(), 'programados': await _programados(user, ids),
+                          'puede_planificar': await _puede_planificar(user) and puede_modulo(user, 'planes')})
+
+
 # ── Mantenimiento de un activo (para su ficha) ───────────────────
 @router.get('/activo/{activo_id}')
 async def de_activo(activo_id: str, user=Depends(require_modulo('activos'))):
     await routes_activos._get(activo_id, user)  # valida que lo pueda ver
+    programados = (await _programados(user, [activo_id])).get(activo_id, [])
     planes = await db.mant_planes.find({'definiciones.activo_id': activo_id, 'estado': {'$in': ['activa', 'pausada']}},
                                        {'_id': 0, 'id': 1, 'numero': 1, 'nombre': 1, 'estado': 1, 'frecuencia': 1, 'intervalo_dias': 1}).to_list(100)
     proxima = await db.mant_tareas.find_one({'activo_id': activo_id, 'estado': {'$in': list(ABIERTAS)}},
                                             {'_id': 0, 'respuestas': 0}, sort=[('vence_en', 1)])
     ultimas = await db.mant_tareas.find({'activo_id': activo_id, 'estado': {'$in': ['completada', 'incompleta']}},
-                                        {'_id': 0, 'respuestas': 0}).sort('fecha', -1).limit(10).to_list(10)
+                                        {'_id': 0, 'respuestas': 0}).sort('fecha', -1).limit(300).to_list(300)  # su bitácora
     return serialize_doc({'planes': planes, 'proxima': _resumen_tarea(proxima) if proxima else None,
-                          'ultimas': [_resumen_tarea(t) for t in ultimas], 'ahora': _ahora()})
+                          'ultimas': [_resumen_tarea(t) for t in ultimas], 'ahora': _ahora(), 'programados': programados,
+                          'puede_planificar': await _puede_planificar(user) and puede_modulo(user, 'planes')})
 
 
 # ── Cumplimiento ─────────────────────────────────────────────────

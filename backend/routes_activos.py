@@ -41,7 +41,7 @@ from pydantic import BaseModel
 from pymongo import ReturnDocument
 
 import acceso
-from core import (require_modulo, puede_modulo, db, serialize_doc, new_id, now_iso, get_current_user, require_activos_admin, can_admin_activos,
+from core import (require_modulo, puede_modulo, db, serialize_doc, new_id, now_iso, now_local, get_current_user, require_activos_admin, can_admin_activos,
                   RETAIL, LOGISTICA, departamento_de, es_retail, es_super_admin, filtro_depto, filtro_usuarios_depto)
 import organizacion
 from notifications import log_activity
@@ -126,6 +126,7 @@ async def ensure_indexes():
     await db.activos.create_index([('padre_id', 1), ('posicion', 1)])
     await db.activos.create_index('categoria_id')
     await db.activo_historial.create_index([('activo_id', 1), ('at', -1)])
+    await db.activo_bitacora.create_index([('activo_id', 1), ('fecha', -1)])
     await db.activo_categorias.create_index('id', unique=True)
     await db.activo_categorias.create_index('prefijo', unique=True)
 
@@ -885,3 +886,254 @@ async def delete_activo(activo_id: str, user=Depends(require_modulo('activos')))
     })
     await db.activos.delete_one({'id': activo_id})
     return {'message': f'{row["codigo"]} eliminado'}
+
+
+# ── Bitácora de mantenimiento ────────────────────────────────────
+# Trabajos que se le hicieron al equipo y que no salen de un checklist
+# programado: los de antes de usar la app, reparaciones o algo que no estaba
+# planificado (db.activo_bitacora). Los checklists hechos se suman al leerla.
+# Tipo: 'correctivo' (el equipo estaba fallando) o 'preventivo'.
+# Quién lo hizo: alguien de Herco (persona_id) o un proveedor (con costo en L).
+# Anotan quienes editan el equipo o le dan mantenimiento (responsable o
+# supervisor de una planificación del equipo). Editar o borrar: quien la
+# anotó, quien edita el equipo o el super admin. Lo borrado queda en activos_log.
+MAX_ARCHIVOS_BIT = 6
+TIPOS_ARCHIVO_BIT = ('image/', 'application/pdf')
+
+
+async def _puede_anotar(row, user):
+    _admin, _vis, editables = await _acceso(user)
+    if row['categoria_id'] in editables:
+        return True
+    return bool(await db.mant_planes.find_one({
+        'definiciones.activo_id': row['id'], 'estado': {'$in': ['activa', 'pausada']},
+        '$or': [{'responsables.usuario_id': user['id']}, {'supervisor_id': user['id']}]}, {'_id': 1}))
+
+
+async def _puede_cambiar_entrada(row, entrada, user):
+    if es_super_admin(user) or entrada.get('created_by') == user['id']:
+        return True
+    _admin, _vis, editables = await _acceso(user)
+    return row['categoria_id'] in editables
+
+
+async def _personas_bitacora(row):
+    """Gente de Herco que puede figurar como quien hizo el trabajo: la del
+    departamento de la categoría del equipo con el módulo Activos."""
+    cat = await db.activo_categorias.find_one({'id': row['categoria_id']}, {'_id': 0, 'departamento': 1})
+    rows = await db.users.find({'status': 'approved', **filtro_usuarios_depto(depto_cat(cat))},
+                               {'_id': 0, 'id': 1, 'name': 1}).sort('name', 1).to_list(1000)
+    con = await acceso.con_modulo([r['id'] for r in rows], 'activos')
+    return [r for r in rows if r['id'] in con]
+
+
+async def _subir_archivo_bit(activo_id, f: UploadFile):
+    content = await f.read()
+    if not content:
+        return None
+    if len(content) > MAX_PHOTO_SIZE:
+        raise HTTPException(status_code=400, detail=f'{f.filename or "El archivo"} supera el máximo de {MAX_PHOTO_SIZE // (1024 * 1024)} MB')
+    ctype = f.content_type or 'application/octet-stream'
+    if not ctype.startswith(TIPOS_ARCHIVO_BIT):
+        raise HTTPException(status_code=400, detail='Solo fotos o PDF (por ejemplo, la factura)')
+    fid = new_id()
+    ext = 'pdf' if ctype == 'application/pdf' else ('png' if 'png' in ctype else ('webp' if 'webp' in ctype else 'jpg'))
+    path = f'{storage.APP_NAME}/activos/{activo_id}/bitacora/{fid}.{ext}'
+    try:
+        await storage.put_object(path, content, ctype)
+    except Exception as e:
+        logger.error(f'bitacora upload failed: {e}')
+        raise HTTPException(status_code=502, detail='No se pudo subir el archivo')
+    return {'id': fid, 'path': path, 'content_type': ctype, 'nombre': _txt(f.filename, 120) or f'archivo.{ext}', 'at': now_iso()}
+
+
+async def _limpiar_entrada(raw, row, user):
+    try:
+        p = json.loads(raw or '{}')
+    except ValueError:
+        raise HTTPException(status_code=400, detail='Datos inválidos')
+    fecha = _txt(p.get('fecha'), 10)
+    try:
+        f = date.fromisoformat(fecha)
+    except ValueError:
+        raise HTTPException(status_code=400, detail='Elige la fecha en que se hizo')
+    if f > now_local().date():
+        raise HTTPException(status_code=400, detail='La fecha no puede ser futura: para lo que viene, programa el mantenimiento')
+    tipo = p.get('tipo')
+    if tipo not in ('correctivo', 'preventivo'):
+        raise HTTPException(status_code=400, detail='Indica si el equipo estaba fallando')
+    titulo = _txt(p.get('titulo'), 120)
+    trabajo = str(p.get('trabajo') or '').strip()[:2000]
+    if not titulo:
+        raise HTTPException(status_code=400, detail='Escribe un título')
+    if not trabajo:
+        raise HTTPException(status_code=400, detail='Describe el trabajo realizado')
+    quien = p.get('quien')
+    out = {'fecha': fecha, 'tipo': tipo, 'titulo': titulo, 'trabajo': trabajo, 'repuestos': _txt(p.get('repuestos'), 300),
+           'quien': quien, 'persona_id': None, 'persona_name': '', 'proveedor': '', 'costo': None}
+    if quien == 'herco':
+        pid = _txt(p.get('persona_id'), 60)
+        persona = next((x for x in await _personas_bitacora(row) if x['id'] == pid), None)
+        if not persona:
+            raise HTTPException(status_code=400, detail='Elige quién lo hizo')
+        out.update(persona_id=persona['id'], persona_name=persona['name'])
+    elif quien == 'proveedor':
+        out['proveedor'] = _txt(p.get('proveedor'), 120)
+        if not out['proveedor']:
+            raise HTTPException(status_code=400, detail='Escribe el nombre del proveedor')
+        if p.get('costo') not in (None, ''):
+            out['costo'] = _numero(p.get('costo'), 'Costo', minimo=0, maximo=10_000_000, decimales=True)
+    else:
+        raise HTTPException(status_code=400, detail='Indica quién lo hizo')
+    return out, p
+
+
+def _entrada_publica(e):
+    e = {k: v for k, v in e.items() if k != '_id'}
+    e['archivos'] = [{k: a.get(k) for k in ('id', 'content_type', 'nombre')} for a in e.get('archivos') or []]
+    return e
+
+
+@router.get('/{activo_id}/bitacora')
+async def get_bitacora(activo_id: str, user=Depends(require_modulo('activos'))):
+    row = await _get(activo_id, user)
+    entradas = await db.activo_bitacora.find({'activo_id': activo_id}, {'_id': 0}).sort([('fecha', -1), ('created_at', -1)]).to_list(1000)
+    puede = await _puede_anotar(row, user) and row['estado'] == 'activo'
+    _admin, _vis, editables = await _acceso(user)
+    edita_equipo = row['categoria_id'] in editables or es_super_admin(user)
+    out = []
+    for e in entradas:
+        x = _entrada_publica(e)
+        x['puede_cambiar'] = edita_equipo or e.get('created_by') == user['id']
+        out.append(x)
+    pide_personas = puede or any(x['puede_cambiar'] for x in out)
+    return serialize_doc({'entradas': out, 'puede_anotar': puede, 'personas': await _personas_bitacora(row) if pide_personas else []})
+
+
+@router.post('/{activo_id}/bitacora')
+async def anotar_bitacora(activo_id: str, data: str = Form(...), archivos: list[UploadFile] = File(default=[]),
+                          user=Depends(require_modulo('activos'))):
+    row = await _get(activo_id, user)
+    if row['estado'] != 'activo':
+        raise HTTPException(status_code=400, detail='El equipo está dado de baja')
+    if not await _puede_anotar(row, user):
+        raise HTTPException(status_code=403, detail='No le das mantenimiento a este equipo')
+    limpio, _p = await _limpiar_entrada(data, row, user)
+    archivos = [a for a in archivos or [] if a and a.filename]
+    if len(archivos) > MAX_ARCHIVOS_BIT:
+        raise HTTPException(status_code=400, detail=f'Máximo {MAX_ARCHIVOS_BIT} archivos')
+    subidos = [x for x in [await _subir_archivo_bit(activo_id, a) for a in archivos] if x]
+    doc = {'id': new_id(), 'activo_id': activo_id, **limpio, 'archivos': subidos,
+           'created_by': user['id'], 'created_by_name': user['name'], 'created_at': now_iso()}
+    await db.activo_bitacora.insert_one(doc)
+    await log_activity(user['id'], user['name'], user.get('avatar_url'), 'anotó en la bitácora de',
+                       f'{row["codigo"]} · {row["nombre"]}: {limpio["titulo"]}', 'activos')
+    return serialize_doc(_entrada_publica(doc))
+
+
+@router.put('/{activo_id}/bitacora/{eid}')
+async def editar_bitacora(activo_id: str, eid: str, data: str = Form(...), archivos: list[UploadFile] = File(default=[]),
+                          user=Depends(require_modulo('activos'))):
+    row = await _get(activo_id, user)
+    e = await db.activo_bitacora.find_one({'id': eid, 'activo_id': activo_id}, {'_id': 0})
+    if not e:
+        raise HTTPException(status_code=404, detail='Entrada no encontrada')
+    if not await _puede_cambiar_entrada(row, e, user):
+        raise HTTPException(status_code=403, detail='Solo quien la anotó o quien edita el equipo puede cambiarla')
+    limpio, p = await _limpiar_entrada(data, row, user)
+    quitar = set(p.get('quitar_archivos') or [])
+    quedan = [a for a in e.get('archivos') or [] if a['id'] not in quitar]
+    archivos = [a for a in archivos or [] if a and a.filename]
+    if len(quedan) + len(archivos) > MAX_ARCHIVOS_BIT:
+        raise HTTPException(status_code=400, detail=f'Máximo {MAX_ARCHIVOS_BIT} archivos')
+    quedan += [x for x in [await _subir_archivo_bit(activo_id, a) for a in archivos] if x]
+    quitados = [a for a in e.get('archivos') or [] if a['id'] in quitar]
+    upd = {**limpio, 'archivos': quedan, 'updated_at': now_iso(), 'updated_by': user['id'], 'updated_by_name': user['name']}
+    if quitados:  # los archivos quitados se conservan aparte
+        await db.activo_bitacora.update_one({'id': eid}, {'$set': upd, '$push': {'archivos_quitados': {'$each': quitados}}})
+    else:
+        await db.activo_bitacora.update_one({'id': eid}, {'$set': upd})
+    return serialize_doc(_entrada_publica(await db.activo_bitacora.find_one({'id': eid}, {'_id': 0})))
+
+
+@router.delete('/{activo_id}/bitacora/{eid}')
+async def borrar_bitacora(activo_id: str, eid: str, user=Depends(require_modulo('activos'))):
+    row = await _get(activo_id, user)
+    e = await db.activo_bitacora.find_one({'id': eid, 'activo_id': activo_id}, {'_id': 0})
+    if not e:
+        raise HTTPException(status_code=404, detail='Entrada no encontrada')
+    if not await _puede_cambiar_entrada(row, e, user):
+        raise HTTPException(status_code=403, detail='Solo quien la anotó o quien edita el equipo puede borrarla')
+    await db.activos_log.insert_one({'id': new_id(), 'accion': 'bitacora_eliminada', 'activo_id': activo_id, 'codigo': row['codigo'],
+                                     'user_id': user['id'], 'user_name': user['name'], 'at': now_iso(), 'snapshot': e})
+    await db.activo_bitacora.delete_one({'id': eid})
+    return {'message': 'Entrada borrada'}
+
+
+@router.get('/{activo_id}/bitacora/{eid}/archivo/{fid}')
+async def archivo_bitacora(activo_id: str, eid: str, fid: str, user=Depends(require_modulo('activos'))):
+    await _get(activo_id, user)
+    e = await db.activo_bitacora.find_one({'id': eid, 'activo_id': activo_id}, {'_id': 0, 'archivos': 1})
+    a = next((x for x in (e or {}).get('archivos') or [] if x['id'] == fid), None)
+    if not a:
+        raise HTTPException(status_code=404, detail='Archivo no encontrado')
+    try:
+        content, ctype = await storage.get_object(a['path'])
+    except Exception as ex:
+        logger.error(f'bitacora download failed: {ex}')
+        raise HTTPException(status_code=502, detail='No se pudo descargar el archivo')
+    return Response(content=content, media_type=a.get('content_type', ctype),
+                    headers={'Content-Disposition': f'inline; filename="{a.get("nombre") or fid}"'})
+
+
+@router.get('/{activo_id}/bitacora-excel')
+async def bitacora_excel(activo_id: str, user=Depends(require_modulo('activos'))):
+    """Bitácora del equipo en Excel: lo anotado y los checklists hechos."""
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.utils import get_column_letter
+    from fastapi.responses import StreamingResponse
+
+    row = await _get(activo_id, user)
+    filas = []
+    for e in await db.activo_bitacora.find({'activo_id': activo_id}, {'_id': 0}).to_list(1000):
+        filas.append((e['fecha'], 'Correctivo' if e['tipo'] == 'correctivo' else 'Preventivo', e['titulo'], e['trabajo'], e.get('repuestos') or '',
+                      e.get('persona_name') or e.get('proveedor') or '', 'Proveedor' if e.get('quien') == 'proveedor' else 'Herco',
+                      e.get('costo'), len(e.get('archivos') or []), f'Anotado por {e.get("created_by_name") or ""}'))
+    for t in await db.mant_tareas.find({'activo_id': activo_id, 'estado': {'$in': ['completada', 'incompleta']}},
+                                       {'_id': 0, 'respuestas': 0}).to_list(2000):
+        fallas = t.get('fallas') or 0
+        filas.append(((t.get('completada_en') or t.get('fecha') or '')[:10], 'Preventivo', t['checklist']['nombre'],
+                      ('Checklist hecho' if t['estado'] == 'completada' else 'Checklist incompleto') + (f' · {fallas} falla(s)' if fallas else ''),
+                      '', t.get('completada_por_nombre') or '', 'Herco', None, 0, f'{t.get("numero") or ""} · {t.get("plan_numero") or ""}'))
+    filas.sort(key=lambda f: f[0], reverse=True)
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Bitácora'
+    ws['A1'] = f'Bitácora de mantenimiento · {row["codigo"]} {row["nombre"]}'
+    ws['A1'].font = Font(bold=True, size=14, color='1E395E')
+    ws['A2'] = ' · '.join(x for x in [row.get('sucursal'), row.get('ubicacion')] if x)
+    titulos = ['Fecha', 'Tipo', 'Título', 'Trabajo realizado', 'Repuestos', 'Quién lo hizo', 'Herco o proveedor', 'Costo (L)', 'Archivos', 'Origen']
+    anchos = [11, 12, 30, 50, 24, 26, 14, 11, 9, 26]
+    for i, (t, w) in enumerate(zip(titulos, anchos), start=1):
+        c = ws.cell(row=4, column=i, value=t)
+        c.fill, c.font = PatternFill('solid', fgColor='1E395E'), Font(color='FFFFFF', bold=True)
+        ws.column_dimensions[get_column_letter(i)].width = w
+    for r, f in enumerate(filas, start=5):
+        for j, v in enumerate(f, start=1):
+            if j == 1 and v:
+                v = f'{v[8:10]}/{v[5:7]}/{v[0:4]}'
+            c = ws.cell(row=r, column=j, value=v)
+            c.alignment = Alignment(wrap_text=True, vertical='top')
+            if j == 8 and v is not None:
+                c.number_format = '#,##0.00'
+    if not filas:
+        ws.cell(row=5, column=1, value='Sin trabajos anotados')
+    ws.freeze_panes = 'A5'
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(buf, media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                             headers={'Content-Disposition': f'attachment; filename="Bitacora_{row["codigo"]}.xlsx"'})

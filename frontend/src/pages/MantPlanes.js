@@ -1,16 +1,14 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CalendarRange, Plus, AlertTriangle, ChevronRight } from 'lucide-react';
+import { CalendarRange, Plus, AlertTriangle, ChevronRight, ArrowLeft } from 'lucide-react';
+import { useActivosAcceso } from '@/components/activos/ActivosTabs';
 import api from '@/lib/api';
 import { ymd } from '@/lib/time';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { EstadoPlan, frecuenciaTexto, useMantAcceso } from '@/components/mantenimiento/comunes';
 import { fechaCorta } from '@/components/CalendarioFecha';
 import Tour, { useTour, BotonTour } from '@/components/Tour';
-import Reportes from '@/components/mantenimiento/Reportes';
-import Indicadores from '@/components/mantenimiento/Indicadores';
 
 const FILTROS = [
   { key: 'activa', label: 'Activas', fn: (p) => p.estado === 'activa' },
@@ -37,6 +35,7 @@ function Avance({ ciclo }) {
 /* Planificaciones de mantenimiento: lista con filtros, indicadores y reportes. */
 export default function MantPlanes() {
   const navigate = useNavigate();
+  const acc = useActivosAcceso();
   const acceso = useMantAcceso();
   const [planes, setPlanes] = useState(null);
   const [filtro, setFiltro] = useState('activa');
@@ -58,12 +57,6 @@ export default function MantPlanes() {
       texto: 'Dos pasos: datos generales (responsable, supervisor, frecuencia, inicio y fin) y tareas (checklist + activos + día, hora y plazo). Antes de activarla ves la vista previa de las fechas.' }] : []),
     { target: 'planes-lista', titulo: 'El avance de cada una',
       texto: 'Cada tarjeta muestra el ciclo en curso y cuántas tareas van hechas. Ábrela para ver el ciclo, cambiar fechas, reasignar o pausar.' },
-    ...(acceso?.planificar ? [
-      { target: 'planes-indicadores', titulo: 'Indicadores',
-        texto: 'Gráficas del periodo: cumplimiento por mes, vencidas por sucursal y dónde se concentran las fallas (activos, categorías y preguntas).' },
-      { target: 'planes-cumplimiento', titulo: 'Reportes',
-        texto: 'Cumplimiento por planificación, responsable, sucursal y categoría, la lista de fallas con foto y el detalle de cada tarea. Se descarga en Excel o PDF.' },
-    ] : []),
   ];
 
   const listado = (
@@ -114,6 +107,13 @@ export default function MantPlanes() {
 
   return (
     <div className="max-w-[1000px] mx-auto pt-2">
+      {/* Planificaciones ya no tiene línea propia en el menú: se llega desde Equipos */}
+      {(acc?.equipos || acc?.porhacer) && (
+        <button type="button" onClick={() => navigate(acc.equipos ? '/activos' : '/mantenimiento')} data-testid="planes-volver"
+          className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" /> Activos
+        </button>
+      )}
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl sm:text-3xl font-semibold flex items-center gap-2"><CalendarRange className="h-7 w-7 text-[#00a5df]" /> Planificaciones</h1>
@@ -128,18 +128,8 @@ export default function MantPlanes() {
           )}
         </div>
       </div>
-      {acceso?.planificar ? (
-        <Tabs defaultValue="lista">
-          <TabsList className="rounded-xl mb-4">
-            <TabsTrigger value="lista" className="rounded-lg">Planificaciones</TabsTrigger>
-            <TabsTrigger value="indicadores" className="rounded-lg" data-testid="planes-tab-indicadores" data-tour="planes-indicadores">Indicadores</TabsTrigger>
-            <TabsTrigger value="reportes" className="rounded-lg" data-testid="planes-tab-reportes" data-tour="planes-cumplimiento">Reportes</TabsTrigger>
-          </TabsList>
-          <TabsContent value="lista">{listado}</TabsContent>
-          <TabsContent value="indicadores"><Indicadores /></TabsContent>
-          <TabsContent value="reportes"><Reportes /></TabsContent>
-        </Tabs>
-      ) : listado}
+      {/* Indicadores y Reportes viven en la pestaña Reportes de Activos */}
+      {listado}
       <Tour tour={tour} pasos={pasos} />
     </div>
   );

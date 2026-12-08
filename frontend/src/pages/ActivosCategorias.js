@@ -157,7 +157,7 @@ function CategoriaForm({ open, onOpenChange, categoria, categorias, deptos, onSa
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${DIALOG_CLS} sm:w-[min(760px,100%)]`}>
         <DialogHeader className="px-6 pt-6 pb-2 text-left">
-          <DialogTitle className="font-heading text-xl">{editando ? `Editar ${categoria.nombre}` : 'Nueva categoría'}</DialogTitle>
+          <DialogTitle className="font-heading text-xl">{editando ? `Editar ${categoria.nombre}` : 'Nuevo tipo de equipo'}</DialogTitle>
           <DialogDescription>Define qué datos se piden de sus activos y quién los registra.</DialogDescription>
         </DialogHeader>
 
@@ -344,12 +344,12 @@ export default function ActivosCategorias() {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-heading text-2xl sm:text-3xl font-semibold flex items-center gap-2">
-            <Shapes className="h-7 w-7 text-[#00a5df]" /> Categorías de activos
+            <Shapes className="h-7 w-7 text-[#00a5df]" /> Tipos de equipo
           </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Cada categoría define su código, sus campos y quién registra sus activos.</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Cada tipo define su código, los datos que se piden y quién registra sus equipos.</p>
         </div>
         <Button onClick={() => setForm({})} className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white w-full sm:w-auto" data-testid="cat-nueva">
-          <Plus className="h-4 w-4 mr-1" /> Nueva categoría
+          <Plus className="h-4 w-4 mr-1" /> Nuevo tipo
         </Button>
       </div>
 

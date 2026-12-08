@@ -1,212 +1,130 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Package, Plus, Search, Info, ChevronRight, Shapes } from 'lucide-react';
+import { Plus, Search, Info, ChevronRight, Shapes } from 'lucide-react';
 import api from '@/lib/api';
-import useEsMovil from '@/lib/useEsMovil';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/recorridos/RecorridoWizard';
 import ActivoForm from '@/components/activos/ActivoForm';
+import { ActivosEncabezado } from '@/components/activos/ActivosTabs';
+import ProgramarMantenimiento from '@/components/activos/ProgramarMantenimiento';
+import { ProximoChip, notaProximo, cadaCuanto } from '@/components/activos/programado';
 import Tour, { useTour, BotonTour, BotonRecorrido } from '@/components/Tour';
 import { useRecorridoPrimeraVez } from '@/lib/recorridoActivos';
-import { ConNovedad } from '@/components/Novedad';
-import {
-  useActivosMeta, CategoriaIcono, EstadoActivo, CodigoChip, perteneceA, capacidad, valorCampo, pluralEs,
-} from '@/components/activos/comunes';
+import { useActivosMeta, CategoriaIcono, perteneceA } from '@/components/activos/comunes';
 
-// Los dos primeros datos con valor (p. ej. "Hikvision · DS-7616") para la lista.
-function detalle(a, cat) {
-  if (!cat) return '—';
-  const vals = cat.campos.map((c) => [c, a.datos?.[c.clave]]).filter(([, v]) => v !== null && v !== undefined && v !== '' && v !== false)
-    .slice(0, 2).map(([c, v]) => valorCampo(c, v));
-  return vals.join(' · ') || '—';
-}
+const nombreCorto = (n) => (n || '').trim().split(/\s+/).slice(0, 2).join(' ');
 
-// "3 de 16 canales" para un activo madre con posiciones; "2 cámaras" sin posiciones.
-function contenido(a, cat) {
-  const hija = cat?.hijas?.[0];
-  if (!hija) return '';
-  const cap = capacidad(a, hija);
-  if (cap && hija.posicion_label) return `${a.hijos} de ${cap} ${cap === 1 ? hija.posicion_label.toLowerCase() : pluralEs(hija.posicion_label.toLowerCase())}`;
-  return `${a.hijos} ${(hija.plural || hija.nombre).toLowerCase()}`;
-}
+const FILTROS = [
+  { key: 'todos', label: 'Todos', fn: () => true },
+  { key: 'vencidos', label: 'Vencidos', fn: (a, p) => !!p?.proximo?.vencida },
+  { key: 'sin', label: 'Sin mantenimiento', fn: (a, p) => !p },
+];
 
-function Resumen({ resumen, meta, filtro, onFiltrar }) {
-  if (!resumen) return null;
+// Una fila: el equipo y su mantenimiento (cada cuánto, próximo y quién).
+function FilaEquipo({ a, cat, p, ahora, puedeProgramar, onAbrir, onProgramar }) {
+  const nota = notaProximo(p?.proximo, ahora);
+  const sub = [a.sucursal, a.padre ? perteneceA(a, cat) : a.ubicacion].filter(Boolean).join(' · ');
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-5" data-tour="activos-resumen">
-      {meta.categorias.map((c) => {
-        const r = resumen.categorias[c.id] || { total: 0, por_sucursal: {} };
-        const activo = filtro === c.id;
-        return (
-          <button key={c.id} type="button" onClick={() => onFiltrar(activo ? '' : c.id)} aria-pressed={activo}
-            className={`text-left rounded-[18px] border bg-card shadow-card p-4 transition-colors ${activo ? 'border-[#00a5df] ring-1 ring-[#00a5df]' : 'hover:border-[#00a5df]/50'}`}
-            data-testid={`activos-tile-${c.prefijo}`}>
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground min-w-0">
-              <CategoriaIcono icono={c.icono} className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{c.plural || c.nombre}</span>
-            </p>
-            <p className="font-heading text-3xl font-semibold mt-1">{r.total}</p>
-            <p className="text-[11px] text-muted-foreground mt-1 truncate">
-              {Object.keys(r.por_sucursal).length ? meta.sucursales.filter((s) => r.por_sucursal[s]).map((s) => `${s}: ${r.por_sucursal[s]}`).join(' · ') : 'En uso'}
-            </p>
-          </button>
-        );
-      })}
+    <div role="button" tabIndex={0} onClick={onAbrir} onKeyDown={(e) => { if (e.key === 'Enter') onAbrir(); }} data-testid="equipo-fila"
+      className="grid w-full cursor-pointer grid-cols-[40px_minmax(0,1fr)_16px] items-center gap-x-3 gap-y-1.5 border-t px-3 py-3 text-left transition-colors first:border-t-0 hover:bg-muted/40 md:grid-cols-[44px_minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.9fr)_minmax(0,1fr)_16px] md:gap-x-3.5 md:gap-y-0 md:px-4">
+      <span className="row-span-2 grid h-10 w-10 place-items-center rounded-xl bg-[rgba(0,165,223,0.12)] text-[#00a5df] md:row-span-1 md:h-11 md:w-11">
+        <CategoriaIcono icono={cat?.icono} className="h-5 w-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block break-words text-[14.5px] font-semibold leading-snug md:text-[15px]">{a.nombre}</span>
+        <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground"><span className="font-mono text-[11.5px]">{a.codigo}</span>{sub ? ` · ${sub}` : ''}</span>
+      </span>
+      <span className="hidden truncate text-sm text-slate-700 dark:text-slate-300 md:block">{p ? cadaCuanto(p) : <span className="text-muted-foreground">—</span>}</span>
+      <span className="col-start-2 row-start-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:col-start-auto md:row-start-auto md:flex-col md:items-start md:gap-0.5">
+        {p ? (
+          <>
+            {p.proximo ? <ProximoChip prox={p.proximo} /> : <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{p.plan_estado === 'pausada' ? 'Pausado' : 'Sin fecha'}</span>}
+            {nota && <span className={`text-xs ${p.proximo?.vencida ? 'font-medium text-[#dc2626]' : 'text-muted-foreground'}`}>{nota}</span>}
+            <span className="text-xs text-muted-foreground md:hidden">{cadaCuanto(p)} · {nombreCorto(p.responsable?.name)}</span>
+          </>
+        ) : puedeProgramar && a.estado === 'activo' ? (
+          <button type="button" onClick={(e) => { e.stopPropagation(); onProgramar(); }} data-testid="equipo-programar"
+            className="rounded-full bg-[rgba(236,144,50,0.16)] px-2.5 py-0.5 text-xs font-semibold text-[#a85c10] hover:bg-[rgba(236,144,50,0.26)] dark:text-[#ec9032]">Programar</button>
+        ) : (
+          <span className="text-xs text-muted-foreground">Sin mantenimiento</span>
+        )}
+      </span>
+      <span className="hidden truncate text-sm text-slate-700 dark:text-slate-300 md:block">{p ? p.responsable?.name : <span className="text-muted-foreground">—</span>}</span>
+      <ChevronRight className="col-start-3 row-start-1 h-4 w-4 text-muted-foreground md:col-start-auto md:row-start-auto" />
     </div>
   );
 }
 
-function Tabla({ rows, cat, onOpen }) {
-  return (
-    <div className="rounded-[18px] border bg-card shadow-card overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
-          <tr className="text-left">
-            <th className="px-4 py-2.5 font-semibold">Código</th>
-            <th className="px-3 py-2.5 font-semibold">Nombre</th>
-            <th className="px-3 py-2.5 font-semibold">Categoría</th>
-            <th className="px-3 py-2.5 font-semibold">Sucursal</th>
-            <th className="px-3 py-2.5 font-semibold">Pertenece a / contiene</th>
-            <th className="px-3 py-2.5 font-semibold">Detalle</th>
-            <th className="px-3 py-2.5 font-semibold">Estado</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((a) => {
-            const c = cat(a.categoria_id);
-            return (
-              <tr key={a.id} onClick={() => onOpen(a)} className="cursor-pointer hover:bg-[rgba(60,190,246,0.06)]" data-testid="activo-fila">
-                <td className="px-4 py-3">
-                  <span className="flex items-center gap-2"><CategoriaIcono icono={c?.icono} className="h-4 w-4 text-[#00a5df] shrink-0" /><CodigoChip codigo={a.codigo} /></span>
-                </td>
-                <td className="px-3 py-3">
-                  <a href={`/activos/${a.id}`} onClick={(e) => { e.preventDefault(); onOpen(a); }} className="font-medium hover:underline">{a.nombre}</a>
-                  {a.ubicacion && <span className="block text-xs text-muted-foreground">{a.ubicacion}</span>}
-                </td>
-                <td className="px-3 py-3">{c?.nombre}</td>
-                <td className="px-3 py-3">{a.sucursal}</td>
-                <td className="px-3 py-3 whitespace-nowrap">{a.padre ? perteneceA(a, c) : <span className="text-muted-foreground">{contenido(a, c) || '—'}</span>}</td>
-                <td className="px-3 py-3 max-w-[240px] truncate">{detalle(a, c)}</td>
-                <td className="px-3 py-3"><EstadoActivo estado={a.estado} /></td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Tarjetas({ rows, cat, onOpen }) {
-  return (
-    <div className="space-y-2.5">
-      {rows.map((a) => {
-        const c = cat(a.categoria_id);
-        const extra = a.padre ? perteneceA(a, c) : contenido(a, c);
-        return (
-          <button key={a.id} type="button" onClick={() => onOpen(a)} data-testid="activo-tarjeta"
-            className="w-full text-left rounded-[18px] border bg-card shadow-card p-4 flex items-center gap-3 active:scale-[0.99] transition-transform">
-            <span className="h-10 w-10 rounded-xl bg-[rgba(0,165,223,0.12)] text-[#00a5df] grid place-items-center shrink-0">
-              <CategoriaIcono icono={c?.icono} className="h-5 w-5" />
-            </span>
-            <span className="flex-1 min-w-0">
-              <span className="flex items-center gap-2 flex-wrap"><CodigoChip codigo={a.codigo} />{a.estado === 'baja' && <EstadoActivo estado="baja" />}</span>
-              <span className="block font-medium truncate mt-1">{a.nombre}</span>
-              <span className="block text-xs text-muted-foreground truncate">
-                {[c?.nombre, a.sucursal, extra, a.ubicacion].filter(Boolean).join(' · ')}
-              </span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/* Activos de Herco por categoría (CCTV, herramientas, vehículos…). Cada
-   activo tiene ficha con historial; es la base del mantenimiento preventivo. */
+/* Equipos (activos) con su mantenimiento: cada cuánto, cuándo toca y quién
+   lo hace. Desde aquí se programa el de los que no tienen. */
 export default function Activos() {
   const navigate = useNavigate();
-  const esMovil = useEsMovil();
   const { meta, error, categoria } = useActivosMeta();
   const [rows, setRows] = useState(null);
-  const [resumen, setResumen] = useState(null);
-  const [cat, setCat] = useState('');
-  const [sucursal, setSucursal] = useState('');
-  const [estado, setEstado] = useState('activo');
+  const [mant, setMant] = useState(null);
+  const [verBajas, setVerBajas] = useState(false);
+  const [bajas, setBajas] = useState(0);
+  const [filtro, setFiltro] = useState('todos');
   const [q, setQ] = useState('');
   const [nuevo, setNuevo] = useState(false);
+  const [programar, setProgramar] = useState(null);
 
   const load = useCallback(async () => {
     try {
-      const [{ data }, { data: r }] = await Promise.all([
-        api.get('/activos', { params: { categoria: cat || undefined, sucursal: sucursal || undefined, estado: estado || undefined } }),
+      const [{ data }, { data: m }, { data: r }] = await Promise.all([
+        api.get('/activos', { params: { estado: verBajas ? 'baja' : 'activo' } }),
+        api.get('/mantenimiento/equipos').catch(() => ({ data: { programados: {}, puede_planificar: false } })),
         api.get('/activos/resumen'),
       ]);
-      setRows(data); setResumen(r);
-    } catch (e) { toast.error('No se pudieron cargar los activos'); setRows([]); }
-  }, [cat, sucursal, estado]);
+      setRows(data); setMant(m); setBajas(r.bajas || 0);
+    } catch (e) { toast.error('No se pudieron cargar los equipos'); setRows([]); }
+  }, [verBajas]);
   useEffect(() => { if (meta) load(); }, [meta, load]);
 
-  // la búsqueda filtra en pantalla, también dentro de los datos propios de cada categoría
-  const lista = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    if (!rows || !t) return rows || [];
-    return rows.filter((a) => [a.codigo, a.nombre, a.ubicacion, a.padre?.codigo, ...Object.values(a.datos || {})]
-      .some((v) => (v ?? '').toString().toLowerCase().includes(t)));
-  }, [rows, q]);
+  const prog = useCallback((a) => mant?.programados?.[a.id]?.[0] || null, [mant]);
+  const palabras = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const coincide = (a) => !palabras.length || palabras.every((w) => [a.codigo, a.nombre, a.ubicacion, a.sucursal, categoria(a.categoria_id)?.nombre, a.padre?.codigo,
+    prog(a)?.responsable?.name, ...Object.values(a.datos || {})].some((v) => (v ?? '').toString().toLowerCase().includes(w)));
+  const f = FILTROS.find((x) => x.key === filtro);
+  const lista = useMemo(() => (rows || []).filter((a) => f.fn(a, prog(a)) && coincide(a)), [rows, f, prog, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = rows?.length || 0;
+  const conPlan = (rows || []).filter((a) => prog(a)).length;
+  const vencidos = (rows || []).filter((a) => prog(a)?.proximo?.vencida).length;
 
-  const abrir = (a) => navigate(`/activos/${a.id}`);
   const puedeRegistrar = meta?.categorias.some((c) => c.puede_editar);
+  const puedeProgramar = !!mant?.puede_planificar;
 
-  // Recorrido guiado (la primera vez que entra; se repite con "¿Cómo funciona?")
   const listoTour = !!meta && rows !== null && meta.categorias.length > 0;
   const tour = useTour('tour-activos', listoTour, { auto: false });
-  const recorrido = useRecorridoPrimeraVez(listoTour); // la primera vez: el recorrido completo
+  const recorrido = useRecorridoPrimeraVez(listoTour);
   const pasos = !meta ? [] : [
     { target: null, titulo: 'Bienvenido a Activos',
-      texto: 'Aquí se registran los equipos y herramientas de Herco por categoría, y se programa su mantenimiento preventivo. Te mostramos lo principal en unos pasos.' },
-    { target: 'activos-resumen', titulo: 'Tus categorías',
-      texto: 'Cada tarjeta es una categoría con cuántos activos hay en uso por sucursal. Tócala para ver solo esa categoría.' },
+      texto: 'Aquí están los equipos de Herco con su mantenimiento: cada cuánto se hace, cuándo toca y quién lo hace.' },
     { target: 'activos-filtros', titulo: 'Buscar y filtrar',
-      texto: 'Busca por código, nombre, serie o cualquier dato, y filtra por categoría, sucursal o estado (en uso o de baja).' },
-    ...(puedeRegistrar ? [{ target: 'activos-nuevo', titulo: 'Registrar un activo',
-      texto: 'Elige la categoría y llena sus datos. La plataforma le pone el código (ej. HER-001) y crea su ficha con QR.' }] : []),
-    ...(meta.admin ? [{ target: 'activos-categorias', titulo: 'Categorías',
-      texto: 'Crea categorías nuevas (herramientas, vehículos…) con sus propios campos, el prefijo del código y quiénes son sus responsables.' }] : []),
-    { target: 'activos-lista', titulo: 'La ficha de cada activo',
-      texto: 'Toca un activo para ver sus datos, su QR, sus mantenimientos y el historial de todo lo que se le hizo.' },
-    { target: 'menu-grupo-activos', titulo: 'Mantenimiento',
-      texto: 'En el menú Activos también están Mis mantenimientos (lo que te toca hacer), Planificaciones (mantenimientos que se repiten solos) y Checklists (las preguntas de cada mantenimiento).' },
+      texto: 'Mira solo los vencidos o los que no tienen mantenimiento, o busca por código, nombre, persona o cualquier dato.' },
+    { target: 'activos-lista', titulo: 'Cada equipo',
+      texto: 'Tócalo para ver su ficha: su mantenimiento, su bitácora de trabajos y su historial. Los que no tienen mantenimiento muestran «Programar».' },
+    ...(puedeRegistrar ? [{ target: 'activos-nuevo', titulo: 'Registrar un equipo',
+      texto: 'Elige el tipo y llena sus datos. La plataforma le pone el código (ej. CAM-003) y crea su ficha con QR.' }] : []),
   ];
 
   return (
-    <div className="max-w-[1180px] mx-auto pt-2">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-heading text-2xl sm:text-3xl font-semibold flex items-center gap-2">
-            <Package className="h-7 w-7 text-[#00a5df]" /> Activos
-          </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Equipos y herramientas de Herco por categoría, con ficha e historial.</p>
-        </div>
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-          {meta?.categorias.length > 0 && <><BotonRecorrido onClick={recorrido} /><BotonTour tour={tour} /></>}
-          {meta?.admin && (
-            <ConNovedad clave="activos-categorias" className="flex-1 sm:flex-none">
-              <Button variant="outline" onClick={() => navigate('/activos/categorias')} className="rounded-xl w-full" data-testid="activos-categorias" data-tour="activos-categorias">
-                <Shapes className="h-4 w-4 mr-1.5" /> Categorías
-              </Button>
-            </ConNovedad>
-          )}
-          {puedeRegistrar && (
-            <Button onClick={() => setNuevo(true)} className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white flex-1 sm:flex-none" data-testid="activos-nuevo" data-tour="activos-nuevo">
-              <Plus className="h-4 w-4 mr-1" /> Registrar activo
-            </Button>
-          )}
-        </div>
-      </div>
+    <div className="max-w-[1100px] mx-auto pt-2">
+      <ActivosEncabezado actual="equipos" acciones={<>
+        {meta?.categorias.length > 0 && <><BotonRecorrido onClick={recorrido} /><BotonTour tour={tour} /></>}
+        {/* crear y editar tipos de equipo (categorías): solo quien administra Activos */}
+        {meta?.admin && (
+          <Button variant="outline" onClick={() => navigate('/activos/categorias')} className="rounded-xl flex-1 sm:flex-none" data-testid="activos-tipos" data-tour="activos-tipos">
+            <Shapes className="h-4 w-4 mr-1.5" /> Tipos de equipo
+          </Button>
+        )}
+        {puedeRegistrar && (
+          <Button onClick={() => setNuevo(true)} className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white flex-1 sm:flex-none" data-testid="activos-nuevo" data-tour="activos-nuevo">
+            <Plus className="h-4 w-4 mr-1" /> Registrar equipo
+          </Button>
+        )}
+      </>} />
 
       {error ? (
         <div className="rounded-[18px] bg-card border shadow-card p-8 text-center">
@@ -218,58 +136,81 @@ export default function Activos() {
       ) : !meta.categorias.length ? (
         <div className="rounded-[18px] border border-dashed bg-card p-10 text-center">
           <Shapes className="h-9 w-9 mx-auto text-muted-foreground/40 mb-2" />
-          <p className="text-sm text-muted-foreground">Aún no hay categorías de activos.</p>
-          {meta.admin && <Button onClick={() => navigate('/activos/categorias')} className="rounded-xl mt-4 bg-[#1e395e] hover:bg-[#162c49] text-white">Crear la primera categoría</Button>}
+          <p className="text-sm text-muted-foreground">Aún no hay tipos de equipo.</p>
+          {meta.admin && <Button onClick={() => navigate('/activos/categorias')} className="rounded-xl mt-4 bg-[#1e395e] hover:bg-[#162c49] text-white">Crear el primero</Button>}
         </div>
       ) : (
         <>
-          <Resumen resumen={resumen} meta={meta} filtro={cat} onFiltrar={setCat} />
+          {rows && !verBajas && (
+            <p className="mx-0.5 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] text-muted-foreground" data-testid="equipos-resumen">
+              <span><b className="text-foreground">{total}</b> equipo{total === 1 ? '' : 's'}</span>
+              <span><b className="text-foreground">{conPlan}</b> con mantenimiento</span>
+              {vencidos > 0 && <span className="text-[#dc2626]"><b>{vencidos}</b> vencido{vencidos === 1 ? '' : 's'}</span>}
+              {total - conPlan > 0 && <span className="text-[#a85c10] dark:text-[#ec9032]"><b>{total - conPlan}</b> sin mantenimiento</span>}
+            </p>
+          )}
+          {verBajas && (
+            <p className="mx-0.5 text-sm">
+              Equipos dados de baja · <button type="button" onClick={() => setVerBajas(false)} className="font-semibold text-[#00a5df] hover:underline">Ver los que están en uso</button>
+            </p>
+          )}
 
-          <div className="flex flex-wrap items-center gap-2 mb-4" data-tour="activos-filtros">
-            <div className="relative w-full sm:w-[280px]">
-              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar código, nombre, serie…" className="h-10 pl-9" data-testid="activos-buscar" />
-            </div>
-            <div className="grid grid-cols-3 sm:flex gap-2 w-full sm:w-auto sm:ml-auto">
-              <NativeSelect value={cat} onChange={setCat} className="h-10 sm:w-[180px]" aria-label="Categoría">
-                <option value="">Todas las categorías</option>
-                {meta.categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-              </NativeSelect>
-              <NativeSelect value={sucursal} onChange={setSucursal} className="h-10 sm:w-[150px]" aria-label="Sucursal">
-                <option value="">Todas las sucursales</option>
-                {meta.sucursales.map((s) => <option key={s} value={s}>{s}</option>)}
-              </NativeSelect>
-              <NativeSelect value={estado} onChange={setEstado} className="h-10 sm:w-[130px]" aria-label="Estado">
-                <option value="activo">En uso</option>
-                <option value="baja">De baja</option>
-                <option value="">Todos</option>
-              </NativeSelect>
+          <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3" data-tour="activos-filtros">
+            {!verBajas && (
+              <div className="flex justify-between gap-1 max-[340px]:gap-0.5 sm:shrink-0 sm:justify-start sm:gap-1.5" role="tablist" aria-label="Filtrar equipos">
+                {FILTROS.map((x) => {
+                  const n = (rows || []).filter((a) => x.fn(a, prog(a))).length;
+                  const activo = filtro === x.key;
+                  return (
+                    <button key={x.key} type="button" role="tab" aria-selected={activo} onClick={() => setFiltro(x.key)}
+                      className={`min-h-9 flex-1 whitespace-nowrap rounded-full border px-2 text-[12.5px] font-medium transition-colors max-[340px]:px-1.5 max-[340px]:text-xs sm:flex-none sm:px-3 sm:text-sm ${activo ? 'bg-[#1e395e] text-white border-transparent' : 'bg-card text-muted-foreground hover:text-foreground'}`}
+                      data-testid={`equipos-filtro-${x.key}`}>
+                      {x.label}{rows ? <span className={activo ? '' : 'hidden sm:inline'}> · {n}</span> : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar equipo, código o persona" aria-label="Buscar equipo"
+                className="h-10 rounded-xl bg-card pl-9" data-testid="activos-buscar" />
             </div>
           </div>
 
           {rows === null ? (
             <p className="text-sm text-muted-foreground text-center py-12">Cargando…</p>
           ) : !lista.length ? (
-            <div className="rounded-[18px] border border-dashed bg-card p-10 text-center">
-              <Package className="h-9 w-9 mx-auto text-muted-foreground/40 mb-2" />
-              <p className="text-sm text-muted-foreground">
-                {rows.length ? 'Ningún activo coincide con la búsqueda.' : 'No hay activos con estos filtros.'}
-              </p>
-            </div>
-          ) : <div data-tour="activos-lista">{esMovil ? <Tarjetas rows={lista} cat={categoria} onOpen={abrir} /> : <Tabla rows={lista} cat={categoria} onOpen={abrir} />}</div>}
-          {resumen?.bajas > 0 && estado === 'activo' && (
-            <p className="text-xs text-muted-foreground mt-3">
-              {resumen.bajas} activo{resumen.bajas === 1 ? '' : 's'} de baja: elige "De baja" en el filtro para verlos.
+            <p className="mt-3 rounded-[18px] border bg-card py-12 text-center text-sm text-muted-foreground shadow-card">
+              {palabras.length ? `Ningún equipo coincide con “${q.trim()}”.` : verBajas ? 'No hay equipos dados de baja.'
+                : filtro === 'vencidos' ? 'No hay equipos con mantenimiento vencido.' : filtro === 'sin' ? 'Todos los equipos tienen mantenimiento.' : 'Aún no hay equipos registrados.'}
             </p>
+          ) : (
+            <div className="mt-3 overflow-hidden rounded-[18px] border bg-card shadow-card" data-tour="activos-lista">
+              <div className="hidden grid-cols-[44px_minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.9fr)_minmax(0,1fr)_16px] gap-x-3.5 border-b bg-muted/30 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground md:grid">
+                <span /><span>Equipo</span><span>Cada cuánto</span><span>Próximo</span><span>Quién lo hace</span><span />
+              </div>
+              {lista.map((a) => (
+                <FilaEquipo key={a.id} a={a} cat={categoria(a.categoria_id)} p={prog(a)} ahora={mant?.ahora} puedeProgramar={puedeProgramar}
+                  onAbrir={() => navigate(`/activos/${a.id}`)} onProgramar={() => setProgramar(a)} />
+              ))}
+            </div>
           )}
+
+          <div className="mt-3 flex flex-wrap justify-end gap-x-4 gap-y-1">
+            {!verBajas && bajas > 0 && (
+              <button type="button" onClick={() => setVerBajas(true)} className="min-h-8 text-[13px] font-semibold text-muted-foreground hover:text-foreground">Dados de baja · {bajas}</button>
+            )}
+          </div>
         </>
       )}
 
       <Tour tour={tour} pasos={pasos} />
       {meta && (
-        <ActivoForm open={nuevo} onOpenChange={setNuevo} meta={meta} inicial={categoria(cat)?.puede_editar ? { categoria_id: cat } : undefined}
-          onSaved={(a) => navigate(`/activos/${a.id}`)} />
+        <ActivoForm open={nuevo} onOpenChange={setNuevo} meta={meta} ofrecerProgramar={puedeProgramar}
+          onSaved={(a, o) => { if (o?.programar) { load(); setProgramar(a); } else navigate(`/activos/${a.id}`); }} />
       )}
+      <ProgramarMantenimiento open={!!programar} onOpenChange={(v) => { if (!v) setProgramar(null); }} activo={programar} onSaved={load} />
     </div>
   );
 }

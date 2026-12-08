@@ -100,7 +100,7 @@ export default function Indicadores() {
             <Leyenda items={[['A tiempo', C.aTiempo], ['Tarde', C.tarde], ['Incompletas', C.incompleta]]} />
           </Caja>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4">
             <Caja titulo="Vencidas e incompletas por sucursal" ayuda="Vencidas: abiertas que pasaron su plazo. Incompletas: no se hicieron."
               vacio={!d.por_sucursal.length && 'Nada vencido ni incompleto en el periodo'}>
               <ResponsiveContainer width="100%" height="88%">
@@ -119,9 +119,7 @@ export default function Indicadores() {
               </ResponsiveContainer>
               <Leyenda items={[['Vencidas', C.vencida], ['Incompletas', C.incompleta]]} />
             </Caja>
-            <Caja titulo="Fallas por categoría" alto="auto" vacio={!d.fallas_por_categoria.length && 'Sin fallas en el periodo'}>
-              <Horizontal data={d.fallas_por_categoria} />
-            </Caja>
+            {/* sin "Fallas por categoría": las categorías no se muestran (pocos equipos) */}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

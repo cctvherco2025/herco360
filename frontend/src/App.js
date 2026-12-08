@@ -45,6 +45,7 @@ const ActivosCategorias = lazyWithRetry(() => import('@/pages/ActivosCategorias'
 const MisMantenimientos = lazyWithRetry(() => import('@/pages/MisMantenimientos'), 'MisMantenimientos');
 const MantTarea = lazyWithRetry(() => import('@/pages/MantTarea'), 'MantTarea');
 const MantPlanes = lazyWithRetry(() => import('@/pages/MantPlanes'), 'MantPlanes');
+const MantReportes = lazyWithRetry(() => import('@/pages/MantReportes'), 'MantReportes');
 const MantPlanForm = lazyWithRetry(() => import('@/pages/MantPlanForm'), 'MantPlanForm');
 const MantPlanDetalle = lazyWithRetry(() => import('@/pages/MantPlanDetalle'), 'MantPlanDetalle');
 const MantChecklists = lazyWithRetry(() => import('@/pages/MantChecklists'), 'MantChecklists');
@@ -106,7 +107,8 @@ function App() {
               <Route path="/mantenimiento/planificaciones/nueva" element={<ConModulo modulo={'planes'} nombre="Planificaciones"><Suspense fallback={<PageFallback />}><MantPlanForm /></Suspense></ConModulo>} />
               <Route path="/mantenimiento/planificaciones/:id/editar" element={<ConModulo modulo={'planes'} nombre="Planificaciones"><Suspense fallback={<PageFallback />}><MantPlanForm /></Suspense></ConModulo>} />
               <Route path="/mantenimiento/planificaciones/:id" element={<ConModulo modulo={'planes'} nombre="Planificaciones"><Suspense fallback={<PageFallback />}><MantPlanDetalle /></Suspense></ConModulo>} />
-              <Route path="/mantenimiento/checklists" element={<ConModulo modulo={'checklists'} nombre="Checklists"><Suspense fallback={<PageFallback />}><MantChecklists /></Suspense></ConModulo>} />
+              <Route path="/mantenimiento/reportes" element={<ConModulo modulo={'planes'} nombre="Reportes de mantenimiento"><Suspense fallback={<PageFallback />}><MantReportes /></Suspense></ConModulo>} />
+              <Route path="/mantenimiento/checklists"element={<ConModulo modulo={'checklists'} nombre="Checklists"><Suspense fallback={<PageFallback />}><MantChecklists /></Suspense></ConModulo>} />
               <Route path="/formularios/nuevo" element={<ConModulo modulo={'formularios'} nombre="Formularios"><Suspense fallback={<PageFallback />}><CustomFormBuilderPage /></Suspense></ConModulo>} />
               <Route path="/formularios/custom/:id/editar" element={<ConModulo modulo={'formularios'} nombre="Formularios"><Suspense fallback={<PageFallback />}><CustomFormBuilderPage /></Suspense></ConModulo>} />
               <Route path="/formularios/v2/:id/editar" element={<ConModulo modulo={'formularios'} nombre="Formularios"><Suspense fallback={<PageFallback />}><ConstructorFormulario /></Suspense></ConModulo>} />

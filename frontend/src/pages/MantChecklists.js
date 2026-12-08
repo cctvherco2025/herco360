@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { ListChecks, Plus, Pencil, Trash2, Loader2, ArrowUp, ArrowDown, X, Info, Camera, Eye, AlertTriangle } from 'lucide-react';
+import { ListChecks, Plus, Pencil, Trash2, Loader2, ArrowUp, ArrowDown, X, Info, Camera, Eye, AlertTriangle, ClipboardPaste } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { confirmar } from '@/components/ConfirmDialog';
@@ -13,10 +14,16 @@ import { DIALOG_CLS } from '@/components/activos/ActivoForm';
 import { TIPOS_ITEM, MODOS_FOTOS, modoFotos } from '@/components/mantenimiento/comunes';
 import { CategoriaIcono } from '@/components/activos/comunes';
 import { PLANTILLAS_CHECKLIST } from '@/lib/plantillasChecklist';
+import { ActivosEncabezado } from '@/components/activos/ActivosTabs';
 
 let uid = 0;
 const nuevoItem = () => ({ _k: `n${++uid}`, texto: '', tipo: 'estado', obligatorio: true, unidad: '', fotos: 'opcional' });
 const conOpciones = (tipo) => tipo === 'unica' || tipo === 'multiple';
+// Texto pegado → preguntas: una por línea, sin viñetas ni numeración.
+const deLineas = (txt) => (txt || '').split(/\r?\n/)
+  .map((l) => l.replace(/^\s*(?:[-*•·▪◦]|\d{1,3}\s*[.)\-:])\s*/, '').trim())
+  .filter(Boolean)
+  .map((texto) => ({ ...nuevoItem(), texto: texto.slice(0, 300) }));
 
 // Opciones de una pregunta de selección; cada una puede marcarse como falla.
 function Opciones({ opciones, onChange }) {
@@ -44,18 +51,27 @@ function ChecklistForm({ open, onOpenChange, checklist, plantilla, onSaved }) {
   const editando = !!checklist;
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
-  const [items, setItems] = useState([]);
+  const [itemsEditor, setItems] = useState([]);
+  const items = itemsEditor;
   const [antesDespues, setAntesDespues] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Uno nuevo empieza pegando las preguntas (una por línea); "detalle" es el editor pregunta por pregunta.
+  const [modo, setModo] = useState('detalle');
+  const [lineas, setLineas] = useState('');
+  const [pegarMas, setPegarMas] = useState(null); // texto para agregar varias en el editor
 
   useEffect(() => {
     if (!open) return;
     const base = checklist || plantilla; // una plantilla llena el editor de un checklist nuevo
     setNombre(base?.nombre || '');
     setDescripcion(base?.descripcion || '');
-    setItems(base ? base.items.map((it) => ({ ...it, opciones: it.opciones?.map((o) => ({ ...o })), fotos: modoFotos(it), _k: it.id || `n${++uid}` })) : [nuevoItem()]);
+    setItems(base ? base.items.map((it) => ({ ...it, opciones: it.opciones?.map((o) => ({ ...o })), fotos: modoFotos(it), _k: it.id || `n${++uid}` })) : []);
     setAntesDespues(!!base?.antes_despues);
+    setModo(base ? 'detalle' : 'pegar');
+    setLineas(''); setPegarMas(null);
   }, [open, checklist, plantilla]);
+  const pegadas = modo === 'pegar' ? deLineas(lineas) : [];
+  const aDetalle = () => { setItems(pegadas.length ? pegadas : [nuevoItem()]); setModo('detalle'); };
 
   const setItem = (i, k, v) => setItems((xs) => xs.map((x, j) => {
     if (j !== i) return x;
@@ -71,8 +87,9 @@ function ChecklistForm({ open, onOpenChange, checklist, plantilla, onSaved }) {
   });
 
   const guardar = async () => {
+    const items = modo === 'pegar' ? pegadas : itemsEditor;
     if (!nombre.trim()) { toast.error('Escribe el nombre del checklist'); return; }
-    if (!items.length) { toast.error('Agrega al menos una pregunta'); return; }
+    if (!items.length) { toast.error(modo === 'pegar' ? 'Escribe o pega las preguntas, una por línea' : 'Agrega al menos una pregunta'); return; }
     const vacia = items.findIndex((x) => !x.texto.trim());
     if (vacia >= 0) { toast.error(`La pregunta ${vacia + 1} está vacía`); return; }
     const pocas = items.findIndex((x) => conOpciones(x.tipo) && (x.opciones || []).filter((o) => o.texto.trim()).length < 2);
@@ -113,6 +130,28 @@ function ChecklistForm({ open, onOpenChange, checklist, plantilla, onSaved }) {
               <Input id="chk-desc" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Opcional" className="h-11" />
             </div>
           </div>
+          {modo === 'pegar' ? (
+            <div className="space-y-2" data-testid="chk-pegar">
+              <Label htmlFor="chk-lineas">Preguntas<span className="text-[#dc2626]"> *</span></Label>
+              <Textarea id="chk-lineas" rows={6} value={lineas} onChange={(e) => setLineas(e.target.value)} data-testid="chk-lineas"
+                placeholder={'Escribe o pega las preguntas, una por línea:\nTodos los canales en línea\nEl disco graba sin errores\nFecha y hora correctas'} />
+              <p className="text-xs text-muted-foreground">Cada línea queda como una pregunta de <b>Bien, Falla o No aplica</b>, obligatoria. Las viñetas y números del inicio se quitan solos.</p>
+              {pegadas.length > 0 && (
+                <ol className="divide-y rounded-xl border" data-testid="chk-vista">
+                  {pegadas.map((it, i) => (
+                    <li key={i} className="flex items-start gap-3 px-3 py-2 text-sm">
+                      <span className="w-5 shrink-0 text-right font-semibold text-muted-foreground">{i + 1}</span>
+                      <span className="min-w-0 flex-1 break-words">{it.texto}</span>
+                      <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">Bien · Falla · No aplica</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <button type="button" onClick={aDetalle} className="text-sm font-medium text-[#00a5df] hover:underline" data-testid="chk-a-detalle">
+                {pegadas.length ? 'Cambiar el tipo de alguna pregunta (número, texto, opciones…)' : 'Prefiero armarlas una por una'}
+              </button>
+            </div>
+          ) : (
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Preguntas · {items.length}</p>
             {items.map((it, i) => (
@@ -148,11 +187,32 @@ function ChecklistForm({ open, onOpenChange, checklist, plantilla, onSaved }) {
                 {conOpciones(it.tipo) && <Opciones opciones={it.opciones || []} onChange={(v) => setItem(i, 'opciones', v)} />}
               </div>
             ))}
-            <Button type="button" variant="outline" className="rounded-xl" onClick={() => setItems((xs) => [...xs, nuevoItem()])} data-testid="chk-agregar">
-              <Plus className="h-4 w-4 mr-1" /> Agregar pregunta
-            </Button>
+            {pegarMas !== null && (
+              <div className="space-y-2 rounded-xl border border-dashed p-3">
+                <Label htmlFor="chk-pegar-mas">Pega varias, una por línea</Label>
+                <Textarea id="chk-pegar-mas" rows={4} value={pegarMas} onChange={(e) => setPegarMas(e.target.value)} autoFocus />
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => setPegarMas(null)}>Cancelar</Button>
+                  <Button type="button" size="sm" className="rounded-xl bg-[#1e395e] text-white hover:bg-[#162c49]" disabled={!deLineas(pegarMas).length}
+                    onClick={() => { const nuevas = deLineas(pegarMas); setItems((xs) => [...xs.filter((x) => x.texto.trim()), ...nuevas]); setPegarMas(null); }}>
+                    Agregar {deLineas(pegarMas).length || ''}
+                  </Button>
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" className="rounded-xl" onClick={() => setItems((xs) => [...xs, nuevoItem()])} data-testid="chk-agregar">
+                <Plus className="h-4 w-4 mr-1" /> Agregar pregunta
+              </Button>
+              {pegarMas === null && (
+                <Button type="button" variant="outline" className="rounded-xl" onClick={() => setPegarMas('')} data-testid="chk-pegar-varias">
+                  <ClipboardPaste className="h-4 w-4 mr-1" /> Pegar varias
+                </Button>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">Si marcan Falla, o una opción marcada como "Es falla", se pide descripción y foto, queda en el historial del activo y se avisa al supervisor.</p>
           </div>
+          )}
           <label className="flex items-start gap-3 rounded-xl border p-3 cursor-pointer hover:bg-muted/30">
             <Checkbox checked={antesDespues} onCheckedChange={(v) => setAntesDespues(!!v)} className="mt-0.5" data-testid="chk-antes-despues" />
             <span>
@@ -259,18 +319,12 @@ export default function MantChecklists() {
   };
 
   return (
-    <div className="max-w-[1000px] mx-auto pt-2">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-semibold flex items-center gap-2"><ListChecks className="h-7 w-7 text-[#00a5df]" /> Checklists</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Las preguntas de cada mantenimiento; se usan en las planificaciones.</p>
-        </div>
-        {!error && (
-          <Button onClick={() => setForm({})} className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white w-full sm:w-auto" data-testid="chk-nuevo" data-tour="chk-nuevo">
-            <Plus className="h-4 w-4 mr-1" /> Nuevo checklist
-          </Button>
-        )}
-      </div>
+    <div className="max-w-[1100px] mx-auto pt-2">
+      <ActivosEncabezado actual="checklists" acciones={!error && (
+        <Button onClick={() => setForm({})} className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white w-full sm:w-auto" data-testid="chk-nuevo" data-tour="chk-nuevo">
+          <Plus className="h-4 w-4 mr-1" /> Nuevo checklist
+        </Button>
+      )} />
       {!error && (
         <section className="mb-6" data-testid="chk-plantillas" data-tour="chk-plantillas">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Plantillas para empezar</h2>
@@ -299,7 +353,7 @@ export default function MantChecklists() {
       {error ? (
         <div className="rounded-[18px] bg-card border shadow-card p-8 text-center">
           <Info className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-          <p className="text-sm text-muted-foreground">Solo quien administra activos o es responsable de una categoría maneja los checklists.</p>
+          <p className="text-sm text-muted-foreground">Solo quien administra los equipos maneja los checklists.</p>
         </div>
       ) : rows === null ? <p className="text-sm text-muted-foreground text-center py-16">Cargando…</p> : !rows.length ? (
         <div className="rounded-[18px] border border-dashed bg-card p-10 text-center">

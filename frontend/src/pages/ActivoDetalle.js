@@ -4,8 +4,13 @@ import { toast } from 'sonner';
 import { QRCodeCanvas } from 'qrcode.react';
 import {
   ArrowLeft, Pencil, Archive, RotateCcw, Trash2, Camera, Download, Plus, Loader2, History, Info, ChevronRight,
-  CirclePlus, PencilLine, MapPin, Image as ImageIcon, ArchiveX, Wrench, AlertTriangle,
+  CirclePlus, PencilLine, MapPin, Image as ImageIcon, ArchiveX, Wrench, AlertTriangle, CalendarClock, Bell, ChevronDown,
 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import CambiarFecha from '@/components/mantenimiento/CambiarFecha';
+import ProgramarMantenimiento from '@/components/activos/ProgramarMantenimiento';
+import BitacoraCard from '@/components/activos/Bitacora';
+import { ProximoChip, notaProximo, cadaCuanto, avisoTexto } from '@/components/activos/programado';
 import api from '@/lib/api';
 import { parseApiDate, fmtHora } from '@/lib/time';
 import { compressImage } from '@/lib/flosPhoto';
@@ -17,7 +22,6 @@ import PhotoZoomDialog, { ZOOM_IMG_CLASS } from '@/components/PhotoZoomDialog';
 import { confirmar } from '@/components/ConfirmDialog';
 import ActivoForm from '@/components/activos/ActivoForm';
 import LoteHijos from '@/components/activos/LoteHijos';
-import { EstadoTarea, EstadoPlan, frecuenciaTexto, fechaHora } from '@/components/mantenimiento/comunes';
 import {
   useActivosMeta, CategoriaIcono, EstadoActivo, CodigoChip, ActivoFoto, valorCampo, capacidad, pluralEs,
 } from '@/components/activos/comunes';
@@ -103,47 +107,60 @@ function FilaHijo({ h, etiqueta, onClick }) {
   );
 }
 
-// Planificaciones que cubren el activo, próximo mantenimiento y los últimos hechos.
-function Mantenimiento({ activoId }) {
+// Lo programado del equipo: cada cuánto, próximo (con Cambiar fecha), quién y avisos.
+function MantenimientoProgramado({ m, activo, yoId, onProgramar, onCambio }) {
   const navigate = useNavigate();
-  const [m, setM] = useState(null);
-  useEffect(() => {
-    api.get(`/mantenimiento/activo/${activoId}`).then(({ data }) => setM(data)).catch(() => setM(null));
-  }, [activoId]);
-  if (!m || (!m.planes.length && !m.ultimas.length && !m.proxima)) return null;
-  const Fila = ({ t }) => (
-    <button type="button" onClick={() => navigate(`/mantenimiento/tareas/${t.id}`)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-[rgba(60,190,246,0.06)]">
-      <span className="flex-1 min-w-0">
-        <span className="block text-sm font-medium truncate">{t.checklist_nombre}</span>
-        <span className="block text-xs text-muted-foreground truncate">{t.numero} · {t.estado === 'completada' ? `hecho ${fechaHora(t.completada_en)}` : `vence ${fechaHora(t.vence_en)}`}</span>
-      </span>
-      {t.tiene_falla && <span className="text-[11px] font-semibold text-[#dc2626]">falla</span>}
-      <EstadoTarea tarea={t} ahora={m.ahora} />
-    </button>
-  );
+  const [sel, setSel] = useState(null);
+  if (!m) return null;
+  const lista = m.programados || [];
+  const guardarFecha = (body) => (sel.proximo.tarea_id
+    ? api.post(`/mantenimiento/tareas/${sel.proximo.tarea_id}/reprogramar`, body)
+    : api.post(`/mantenimiento/planes/${sel.plan_id}/reprogramar`, { ...body, ciclo: sel.proximo.ciclo, definicion_id: sel.definicion_id }))
+    .then(onCambio);
   return (
-    <Card title={<span className="flex items-center gap-2"><Wrench className="h-4 w-4 text-[#00a5df]" /> Mantenimiento</span>}>
-      {m.planes.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-3">
-          {m.planes.map((p) => (
-            <Link key={p.id} to={`/mantenimiento/planificaciones/${p.id}`} className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs hover:border-[#00a5df]/50">
-              <span className="font-mono font-semibold">{p.numero}</span> {p.nombre} · {frecuenciaTexto(p)} <EstadoPlan estado={p.estado} />
-            </Link>
-          ))}
-        </div>
-      )}
-      {m.proxima && (
+    <Card title={<span className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-[#00a5df]" /> Mantenimiento programado</span>}>
+      {!lista.length ? (
         <>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Próximo</p>
-          <div className="rounded-xl border mb-3"><Fila t={m.proxima} /></div>
+          <p className="text-sm text-muted-foreground">Este equipo no tiene mantenimiento programado.</p>
+          {m.puede_planificar && activo.estado === 'activo' && (
+            <Button variant="outline" onClick={onProgramar} className="mt-3 rounded-xl" data-testid="detalle-programar">
+              <Plus className="h-4 w-4 mr-1" /> Programar mantenimiento
+            </Button>
+          )}
         </>
-      )}
-      {m.ultimas.length > 0 && (
-        <>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Últimos</p>
-          <div className="rounded-xl border divide-y">{m.ultimas.map((t) => <Fila key={t.id} t={t} />)}</div>
-        </>
-      )}
+      ) : lista.map((p) => {
+        const nota = notaProximo(p.proximo, m.ahora);
+        return (
+          <div key={`${p.plan_id}-${p.definicion_id}`} className="border-t pt-3 first:border-t-0 first:pt-0 [&+&]:mt-3" data-testid="detalle-programado">
+            <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <div className="min-w-0"><dt className="text-xs text-muted-foreground">Cada cuánto</dt><dd className="mt-0.5 text-sm font-semibold">{cadaCuanto(p)}{p.plan_estado === 'pausada' ? ' · pausado' : ''}</dd></div>
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">Próximo</dt>
+                <dd className="mt-1 flex flex-col items-start gap-0.5">
+                  {p.proximo ? <ProximoChip prox={p.proximo} /> : <span className="text-sm text-muted-foreground">—</span>}
+                  {nota && <span className={`text-xs ${p.proximo?.vencida ? 'font-medium text-[#dc2626]' : 'font-medium text-[#a85c10] dark:text-[#ec9032]'}`}>{nota}</span>}
+                  {p.proximo && p.puede_gestionar && (
+                    <button type="button" onClick={() => setSel(p)} className="min-h-7 text-[12.5px] font-semibold text-[#00a5df] hover:underline" data-testid="detalle-cambiar-fecha">Cambiar fecha</button>
+                  )}
+                </dd>
+              </div>
+              <div className="min-w-0"><dt className="text-xs text-muted-foreground">Quién lo hace</dt><dd className="mt-0.5 text-sm font-semibold break-words">{p.responsable?.name}</dd></div>
+              <div className="min-w-0"><dt className="text-xs text-muted-foreground">Checklist</dt><dd className="mt-0.5 text-sm font-semibold break-words">{p.checklist}</dd></div>
+            </dl>
+            <div className="mt-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-t pt-3">
+              <p className="flex min-w-0 flex-[1_1_220px] gap-2 text-[13px] text-muted-foreground"><Bell className="mt-0.5 h-4 w-4 shrink-0 text-[#00a5df]" />{avisoTexto(p, yoId)}</p>
+              <button type="button" onClick={() => navigate(`/mantenimiento/planificaciones/${p.plan_id}`)} className="min-h-7 text-[12.5px] font-semibold text-[#00a5df] hover:underline">
+                Ver plan {p.plan_numero}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+      <CambiarFecha open={!!sel} onOpenChange={(v) => { if (!v) setSel(null); }}
+        titulo={sel ? `Cambiar fecha · ${activo.codigo}` : ''}
+        detalle={sel ? `${sel.checklist}. Solo cambia este mantenimiento; los siguientes siguen en su fecha normal. Se le avisa a ${sel.responsable?.name}.` : ''}
+        fecha={sel?.proximo?.fecha} hora={sel?.proximo?.disponible_desde?.slice(11, 16)}
+        original={sel?.proximo?.reprogramada ? sel.proximo.fecha_original || null : null} guardar={guardarFecha} />
     </Card>
   );
 }
@@ -213,6 +230,14 @@ export default function ActivoDetalle() {
   const [lote, setLote] = useState(null); // categoría hija
   const [zoom, setZoom] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
+  const [mant, setMant] = useState(null);
+  const [programar, setProgramar] = useState(false);
+  const { user } = useAuth();
+
+  const loadMant = useCallback(() => {
+    api.get(`/mantenimiento/activo/${id}`).then(({ data: d }) => setMant(d)).catch(() => setMant(null));
+  }, [id]);
+  useEffect(() => { setMant(null); loadMant(); }, [loadMant]);
 
   const load = useCallback(async () => {
     try { const { data: d } = await api.get(`/activos/${id}`); setData(d); setFalla(null); }
@@ -300,7 +325,7 @@ export default function ActivoDetalle() {
             <div className="flex items-center gap-2 flex-wrap"><CodigoChip codigo={a.codigo} /><EstadoActivo estado={a.estado} /></div>
             <h1 className="font-heading text-2xl sm:text-3xl font-semibold mt-1 break-words" data-testid="activo-nombre-titulo">{a.nombre}</h1>
             <p className="text-sm text-muted-foreground mt-0.5">
-              {cat?.nombre} · Sucursal {a.sucursal}{a.ubicacion ? ` · ${a.ubicacion}` : ''}
+              Sucursal {a.sucursal}{a.ubicacion ? ` · ${a.ubicacion}` : ''}
               {padre && <> · <Link to={`/activos/${padre.id}`} className="text-[#00a5df] hover:underline">{padre.codigo}</Link>{a.posicion && posicionLabel ? ` ${posicionLabel.toLowerCase()} ${a.posicion}` : ''}</>}
             </p>
           </div>
@@ -336,6 +361,9 @@ export default function ActivoDetalle() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 items-start">
         <div className="space-y-4 min-w-0">
+          <MantenimientoProgramado m={mant} activo={a} yoId={user?.id} onProgramar={() => setProgramar(true)} onCambio={loadMant} />
+          <BitacoraCard activo={a} m={mant} yoId={user?.id} />
+
           <Card title="Datos">
             {cat?.campos.length ? (
               <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">
@@ -346,7 +374,7 @@ export default function ActivoDetalle() {
                   </div>
                 ))}
               </dl>
-            ) : <p className="text-sm text-muted-foreground">Esta categoría no tiene campos propios.</p>}
+            ) : !a.notas && <p className="text-sm text-muted-foreground">Sin datos adicionales.</p>}
             {a.notas && (
               <div className="mt-4 pt-3 border-t">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Notas</p>
@@ -364,9 +392,12 @@ export default function ActivoDetalle() {
               onLote={(hija) => setLote(hija)} />
           ))}
 
-          <Mantenimiento activoId={a.id} />
-
-          <Card title={<span className="flex items-center gap-2"><History className="h-4 w-4 text-[#00a5df]" /> Historial</span>}>
+          <details className="group rounded-[18px] border bg-card shadow-card p-4 sm:p-5" data-testid="activo-historial">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2 font-heading text-base font-semibold"><History className="h-4 w-4 text-muted-foreground" /> Historial del equipo · {historial.length}</span>
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+            </summary>
+            <p className="mt-1 mb-3 text-xs text-muted-foreground">Los cambios del equipo: registro, lugar, datos y baja. Los trabajos de mantenimiento van en la bitácora.</p>
             {!historial.length ? (
               <p className="text-sm text-muted-foreground">Sin movimientos.</p>
             ) : (
@@ -386,7 +417,7 @@ export default function ActivoDetalle() {
                 })}
               </ol>
             )}
-          </Card>
+          </details>
         </div>
 
         <div className="space-y-4">
@@ -419,6 +450,7 @@ export default function ActivoDetalle() {
       <ActivoForm open={!!nuevoHijo} onOpenChange={(v) => { if (!v) setNuevoHijo(null); }} meta={meta} inicial={nuevoHijo || undefined} onSaved={load} />
       <LoteHijos open={!!lote} onOpenChange={(v) => { if (!v) setLote(null); }} cat={lote && categoria(lote.id)} padreId={a.id} onSaved={load} />
       <BajaDialog open={baja} onOpenChange={setBaja} activo={a} onDone={load} />
+      <ProgramarMantenimiento open={programar} onOpenChange={setProgramar} activo={a} onSaved={loadMant} />
       <PhotoZoomDialog open={zoom && !!a.foto} onClose={() => setZoom(false)}>
         {a.foto && <ActivoFoto activoId={a.id} foto={a.foto} className={ZOOM_IMG_CLASS} />}
       </PhotoZoomDialog>

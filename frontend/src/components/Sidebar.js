@@ -3,7 +3,7 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Home, CalendarDays, Building2, Users, Settings, Plus, X, LogOut, Moon, Sun, Boxes, FileText,
-  Palmtree, Network, Video, ClipboardCheck, ClipboardList, ChevronDown, Percent, Ticket, ListChecks, ShieldCheck, Route as RouteIcon, Tags, Package, Wrench, CalendarRange, Map as MapIcon,
+  Palmtree, Network, Video, ClipboardCheck, ClipboardList, ChevronDown, Percent, Ticket, ListChecks, ShieldCheck, Route as RouteIcon, Tags, Package, Wrench, Map as MapIcon,
 } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -29,6 +29,9 @@ const baseNavItems = [
 
 function NavItem({ item, onNavigate }) {
   const { vistos, marcar } = useVistos();
+  const { pathname } = useLocation();
+  // una línea puede quedar marcada en varias pantallas (ej. Formularios)
+  const marcada = (isActive) => (item.activa ? item.activa(pathname) : isActive);
   return (
     <NavLink
       to={item.to}
@@ -38,14 +41,14 @@ function NavItem({ item, onNavigate }) {
       onClick={() => { onNavigate?.(); if (item.nuevo && !vistos.includes(item.nuevo)) marcar(item.nuevo); }}
       className={({ isActive }) =>
         `group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
-          isActive
+          marcada(isActive)
             ? 'bg-[rgba(0,165,223,0.12)] text-[#1e395e] dark:text-[#3cbef6]'
             : 'text-muted-foreground hover:bg-[rgba(60,190,246,0.08)] hover:text-foreground'
         }`
       }>
       {({ isActive }) => (
         <>
-          {isActive && (
+          {marcada(isActive) && (
             <motion.span layoutId="sidebar-active" className="absolute left-0 inset-y-0 my-auto h-6 w-1 rounded-full bg-[#00a5df]" />
           )}
           <item.icon className="h-[18px] w-[18px] shrink-0" />
@@ -67,7 +70,9 @@ function NavItem({ item, onNavigate }) {
 // el subitem activo se resalta.
 function NavGroup({ item, onNavigate }) {
   const location = useLocation();
-  const childActive = item.children.some((c) => location.pathname === c.to || location.pathname.startsWith(`${c.to}/`));
+  // una línea puede abarcar varias pantallas (`activa`), p. ej. Activos con su mantenimiento
+  const childActive = item.children.some((c) => (c.activa ? c.activa(location.pathname)
+    : location.pathname === c.to || location.pathname.startsWith(`${c.to}/`)));
   const [open, setOpen] = useState(childActive);
   const pendientes = item.children.reduce((n, c) => n + (c.count || 0), 0);
   const { vistos, marcar } = useVistos();
@@ -114,17 +119,20 @@ function NavGroup({ item, onNavigate }) {
             initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }} className="overflow-hidden">
             <div className="ml-[22px] mt-0.5 mb-1 space-y-0.5 border-l border-border pl-2">
-              {item.children.map((c) => (
+              {item.children.map((c) => {
+                // una línea puede cubrir varias rutas (Equipos y mantenimiento: /activos y /mantenimiento)
+                const marcada = (isActive) => (c.activa ? c.activa(location.pathname) : isActive);
+                return (
                 <NavLink key={c.to} to={c.to} end={c.end} data-testid={c.testid} data-tour={c.tour}
                   onClick={() => { onNavigate?.(); if (c.nuevo && !vistos.includes(c.nuevo)) marcar(c.nuevo); }}
                   className={({ isActive }) =>
                     `relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-                      isActive
+                      marcada(isActive)
                         ? 'bg-[rgba(0,165,223,0.12)] text-[#1e395e] dark:text-[#3cbef6]'
                         : 'text-muted-foreground hover:bg-[rgba(60,190,246,0.08)] hover:text-foreground'
                     }`
                   }>
-                  {({ isActive }) => (
+                  {({ isActive: activa }) => { const isActive = marcada(activa); return (
                     <>
                       {/* la marca celeste del item activo, sobre la línea guía */}
                       {isActive && (
@@ -138,9 +146,10 @@ function NavGroup({ item, onNavigate }) {
                           data-testid={`${c.testid}-count`}>{c.count}</span>
                       )}
                     </>
-                  )}
+                  ); }}
                 </NavLink>
-              ))}
+                );
+              })}
             </div>
           </motion.div>
         )}
@@ -190,87 +199,78 @@ function SidebarContent({ onNavigate }) {
     api.get('/mantenimiento/acceso').then(({ data }) => setMant(data || {})).catch(() => setMant({}));
   }, [user?.id, user?.acceso, location.pathname]);
 
-  // Build nav: "Reportes" (Tienda-only) right after Sala de Juntas. El
-  // inventario va dentro del grupo Activos ("Inventarios Autoservicio").
-  const navItems = [...baseNavItems];
-  if (canAccessReports(user)) {
-    navItems.splice(3, 0, { to: '/reportes', label: 'Reportes', icon: FileText, testid: 'sidebar-nav-reportes' });
-  }
-  if (canAccessCams(user)) {
-    const idx = navItems.findIndex((n) => n.to === '/reportes');
-    navItems.splice(idx >= 0 ? idx + 1 : 4, 0, { to: '/reportes-cams', label: 'Reportes CAMS', icon: Video, testid: 'sidebar-nav-reportes-cams' });
-  }
-  // Cada hijo valida su propio permiso independiente (formularios.*); el
-  // padre "Formulario" solo se arma/muestra si queda al menos un hijo visible.
-  const formularioChildren = [];
+  // Orden del menú: Inicio, Agenda, Tareas, Vacaciones, Formularios,
+  // Seguimientos, Activos, Planogramas, Reportes, Reportes CAMS, Sala de
+  // Juntas, Usuarios, Jerarquía y Configuración. Cada línea sale solo si la
+  // persona tiene el permiso.
+  const base = Object.fromEntries(baseNavItems.map((n) => [n.to, n]));
+
+  // Formularios es una sola línea: FLOS, Rutina, Guardias, Recorridos,
+  // Etiquetas, Promociones, Seguimientos y los formularios asignados se abren
+  // desde esa pantalla. Su número suma los asignados y los seguimientos pendientes.
+  const fijos = [];
+  if (canAccessFlos(user)) fijos.push({ to: '/formulario', label: 'Evaluación FLOS', icon: ClipboardCheck, testid: 'sidebar-nav-formulario-flos' });
+  if (canAccessRutina(user)) fijos.push({ to: '/rutina-operativa', label: 'Rutina Operativa', icon: ClipboardList, testid: 'sidebar-nav-rutina-operativa' });
+  if (canAccessGuardias(user)) fijos.push({ to: '/revision-guardias', label: 'Revisión de Guardias', icon: ShieldCheck, testid: 'sidebar-nav-revision-guardias', nuevo: 'guardias' });
+  if (canAccessRecorridos(user)) fijos.push({ to: '/recorridos-preventivos', label: 'Recorridos Preventivos', icon: RouteIcon, testid: 'sidebar-nav-recorridos-preventivos', nuevo: 'recorridos' });
+  if (canAccessEtiquetas(user)) fijos.push({ to: '/auditoria-etiquetas', label: 'Auditoría de Etiquetas', icon: Tags, testid: 'sidebar-nav-auditoria-etiquetas', nuevo: 'etiquetas' });
+  if (canAccessPromocionesMes(user)) fijos.push({ to: '/formularios/promociones', label: 'Promociones del mes', icon: Percent, testid: 'sidebar-nav-promociones-mes' });
+  const asignados = misFormularios.map((f) => ({ to: `/formularios/custom/${f.id}`, label: f.titulo, icon: ClipboardList, testid: `sidebar-nav-form-${f.id}`, count: f.pendientes }));
+  const seguimientos = verTickets
+    ? { to: '/formularios/tickets', label: 'Seguimientos', icon: Ticket, testid: 'sidebar-nav-tickets', count: ticketsPendientes }
+    : null;
+  let formularios = [];
   if (canAccessFormulariosPrincipal(user)) {
-    formularioChildren.push({ to: '/formularios', end: true, label: 'Formularios', icon: FileText, testid: 'sidebar-nav-formularios' });
+    const rutas = fijos.map((f) => f.to);
+    formularios = [{
+      to: '/formularios', label: 'Formularios', icon: FileText, testid: 'sidebar-nav-formularios',
+      count: asignados.reduce((n, f) => n + (f.count || 0), 0) + (seguimientos ? ticketsPendientes : 0),
+      // queda marcada en cualquier formulario y en Seguimientos
+      activa: (p) => p === '/formularios' || p.startsWith('/formularios/') || rutas.some((r) => p === r || p.startsWith(`${r}/`)),
+    }];
+  } else {
+    // sin la pantalla Formularios, cada formulario sigue con su propia línea
+    formularios = [...fijos, ...asignados, seguimientos];
   }
-  if (canAccessFlos(user)) {
-    formularioChildren.push({ to: '/formulario', label: 'Evaluación FLOS', icon: ClipboardCheck, testid: 'sidebar-nav-formulario-flos' });
-  }
-  if (canAccessRutina(user)) {
-    formularioChildren.push({ to: '/rutina-operativa', label: 'Rutina Operativa', icon: ClipboardList, testid: 'sidebar-nav-rutina-operativa' });
-  }
-  if (canAccessGuardias(user)) {
-    formularioChildren.push({ to: '/revision-guardias', label: 'Revisión de Guardias', icon: ShieldCheck, testid: 'sidebar-nav-revision-guardias', nuevo: 'guardias' });
-  }
-  if (canAccessRecorridos(user)) {
-    formularioChildren.push({ to: '/recorridos-preventivos', label: 'Recorridos Preventivos', icon: RouteIcon, testid: 'sidebar-nav-recorridos-preventivos', nuevo: 'recorridos' });
-  }
-  if (canAccessEtiquetas(user)) {
-    formularioChildren.push({ to: '/auditoria-etiquetas', label: 'Auditoría de Etiquetas', icon: Tags, testid: 'sidebar-nav-auditoria-etiquetas', nuevo: 'etiquetas' });
-  }
-  if (canAccessPromocionesMes(user)) {
-    formularioChildren.push({ to: '/formularios/promociones', label: 'Promociones del mes', icon: Percent, testid: 'sidebar-nav-promociones-mes' });
-  }
-  // Los formularios creados salen aquí para quien le tocan, igual que los fijos.
-  misFormularios.forEach((f) => {
-    formularioChildren.push({ to: `/formularios/custom/${f.id}`, label: f.titulo, icon: ClipboardList, testid: `sidebar-nav-form-${f.id}`, count: f.pendientes });
-  });
-  if (verTickets) {
-    formularioChildren.push({ to: '/formularios/tickets', label: 'Seguimientos', icon: Ticket, testid: 'sidebar-nav-tickets', count: ticketsPendientes });
-  }
-  if (formularioChildren.length > 0) {
-    const idx = navItems.findIndex((n) => n.to === '/reportes-cams');
-    navItems.splice(idx >= 0 ? idx + 1 : 4, 0, { label: 'Formulario', icon: ClipboardCheck, testid: 'sidebar-nav-formulario', children: formularioChildren });
-  }
-  if (verTareas) {
-    const idx = navItems.findIndex((n) => n.label === 'Formulario');
-    navItems.splice(idx >= 0 ? idx + 1 : navItems.length - 1, 0,
-      { to: '/tareas', label: 'Tareas', icon: ListChecks, testid: 'sidebar-nav-tareas', count: tareasPendientes });
-  }
-  // Grupo Activos, en este orden: Activos, Checklists, Planificaciones,
-  // Mis mantenimientos e Inventarios Autoservicio.
-  const activosChildren = [];
-  if (verActivos) activosChildren.push({ to: '/activos', label: 'Activos', icon: Package, testid: 'sidebar-nav-activos', nuevo: 'activos', tour: 'menu-activos' });
-  if (mant.checklists) activosChildren.push({ to: '/mantenimiento/checklists', label: 'Checklists', icon: ListChecks, testid: 'sidebar-nav-checklists', nuevo: 'checklists', tour: 'menu-checklists' });
-  if (mant.ver_planes) activosChildren.push({ to: '/mantenimiento/planificaciones', label: 'Planificaciones', icon: CalendarRange, testid: 'sidebar-nav-planificaciones', nuevo: 'planificaciones', tour: 'menu-planificaciones' });
-  if (mant.mis_tareas) {
-    activosChildren.push({ to: '/mantenimiento', end: true, label: 'Mis mantenimientos', icon: Wrench, testid: 'sidebar-nav-mis-mantenimientos', count: mant.pendientes, nuevo: 'mis-mantenimientos', tour: 'menu-mis-mantenimientos' });
-  }
-  if (canAccessInventory(user)) activosChildren.push({ to: '/inventario', label: 'Inventarios Autoservicio', icon: Boxes, testid: 'sidebar-nav-inventario' });
-  if (activosChildren.length) {
-    const tareas = navItems.findIndex((n) => n.to === '/tareas');
-    const idx = tareas >= 0 ? tareas : navItems.findIndex((n) => n.label === 'Formulario');
-    navItems.splice(idx >= 0 ? idx + 1 : navItems.length - 1, 0,
-      activosChildren.length === 1 ? activosChildren[0] : { label: 'Activos', icon: Package, testid: 'sidebar-nav-grupo-activos', tour: 'menu-grupo-activos', children: activosChildren });
-  }
-  // Planogramas (se da persona por persona), después de Tareas y Activos
-  if (puede(user, 'planogramas')) {
-    let idx = navItems.findIndex((n) => n.label === 'Activos' || n.to === '/activos' || n.to === '/inventario');
-    if (idx < 0) idx = navItems.findIndex((n) => n.to === '/tareas');
-    navItems.splice(idx >= 0 ? idx + 1 : navItems.length - 1, 0, { to: '/planogramas', label: 'Planogramas', icon: MapIcon, testid: 'sidebar-nav-planogramas' });
-  }
-  // quien edita la estructura entra a Jerarquía y permisos; los demás, solo al organigrama
-  {
-    const idx = navItems.findIndex((n) => n.to === '/usuarios');
-    navItems.splice(idx >= 0 ? idx + 1 : navItems.length - 1, 0, canAccessOrgChart(user)
-      ? { to: '/organigrama', label: 'Jerarquía y permisos', icon: Network, testid: 'sidebar-nav-organigrama' }
-      : { to: '/organigrama', label: 'Organigrama', icon: Network, testid: 'sidebar-nav-organigrama' });
-  }
-  // Vacaciones se quita al final (no antes) para no mover los índices en los
-  // que se insertan Inventario/Reportes arriba.
+  const tareas = verTareas
+    ? { to: '/tareas', label: 'Tareas', icon: ListChecks, testid: 'sidebar-nav-tareas', count: tareasPendientes }
+    : null;
+
+  // Activos es una sola línea: adentro, las pestañas Por hacer · Equipos ·
+  // Checklists (y Planificaciones, indicadores y reportes desde Equipos).
+  // Abre en Equipos; quien solo hace mantenimientos, en Por hacer. Su número
+  // son los mantenimientos que la persona tiene por hacer.
+  const destinoActivos = verActivos ? '/activos'
+    : mant.mis_tareas ? '/mantenimiento'
+      : mant.checklists ? '/mantenimiento/checklists'
+        : mant.ver_planes ? '/mantenimiento/planificaciones' : null;
+  const lineaActivos = destinoActivos ? {
+    to: destinoActivos, label: 'Equipos y mantenimiento', icon: Wrench, testid: 'sidebar-nav-activos', nuevo: 'activos', tour: 'menu-activos',
+    count: mant.mis_tareas ? mant.pendientes : 0,
+    activa: (p) => p === '/activos' || p.startsWith('/activos/') || p === '/mantenimiento' || p.startsWith('/mantenimiento/'),
+  } : null;
+  const inventario = canAccessInventory(user)
+    ? { to: '/inventario', label: 'Inventarios Autoservicio', icon: Boxes, testid: 'sidebar-nav-inventario' } : null;
+  // Grupo Activos: equipos y mantenimiento, e Inventarios Autoservicio.
+  // Con una sola de las dos, esa va sola (la de equipos, con el nombre Activos).
+  const activosHijos = [lineaActivos, inventario].filter(Boolean);
+  const activos = activosHijos.length === 2
+    ? { label: 'Activos', icon: Package, testid: 'sidebar-nav-grupo-activos', tour: 'menu-grupo-activos', children: activosHijos }
+    : activosHijos[0] === lineaActivos && lineaActivos ? { ...lineaActivos, label: 'Activos', icon: Package }
+      : activosHijos[0] || null;
+
+  const navItems = [
+    base['/'], base['/agenda'], tareas, base['/vacaciones'],
+    ...formularios, activos,
+    puede(user, 'planogramas') ? { to: '/planogramas', label: 'Planogramas', icon: MapIcon, testid: 'sidebar-nav-planogramas' } : null,
+    canAccessReports(user) ? { to: '/reportes', label: 'Reportes', icon: FileText, testid: 'sidebar-nav-reportes' } : null,
+    canAccessCams(user) ? { to: '/reportes-cams', label: 'Reportes CAMS', icon: Video, testid: 'sidebar-nav-reportes-cams' } : null,
+    base['/sala-de-juntas'], base['/usuarios'],
+    // quien edita la estructura entra a Jerarquía y permisos; los demás, solo al organigrama
+    { to: '/organigrama', label: canAccessOrgChart(user) ? 'Jerarquía y permisos' : 'Organigrama', icon: Network, testid: 'sidebar-nav-organigrama' },
+    base['/configuracion'],
+  ].filter(Boolean);
+  // Vacaciones, Agenda y Sala de Juntas dependen del perfil de la persona.
   if (!canAccessVacaciones(user)) {
     const idx = navItems.findIndex((n) => n.to === '/vacaciones');
     if (idx >= 0) navItems.splice(idx, 1);

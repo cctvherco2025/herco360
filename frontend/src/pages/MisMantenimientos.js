@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Wrench, CalendarClock, AlertTriangle, CheckCircle2, ListTodo, CircleSlash, XCircle } from 'lucide-react';
+import { CalendarClock, AlertTriangle, CheckCircle2, ListTodo, CircleSlash, XCircle } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { NativeSelect } from '@/components/recorridos/RecorridoWizard';
 import { TareaFila } from '@/components/mantenimiento/comunes';
+import { ActivosEncabezado } from '@/components/activos/ActivosTabs';
 import Tour, { useTour, BotonTour, BotonRecorrido } from '@/components/Tour';
 import { useRecorridoPrimeraVez } from '@/lib/recorridoActivos';
 
@@ -64,16 +65,8 @@ export default function MisMantenimientos() {
   ];
 
   return (
-    <div className="max-w-[760px] mx-auto pt-2">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-semibold flex items-center gap-2">
-            <Wrench className="h-7 w-7 text-[#00a5df]" /> Mis mantenimientos
-          </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">{vista === 'todos' ? 'Todos los mantenimientos de los activos que administras.' : 'Checklists que tienes asignados en los activos.'}</p>
-        </div>
-        {data && <div className="flex gap-2"><BotonRecorrido onClick={recorrido} /><BotonTour tour={tour} /></div>}
-      </div>
+    <div className="max-w-[1100px] mx-auto pt-2">
+      <ActivosEncabezado actual="porhacer" acciones={data && <><BotonRecorrido onClick={recorrido} /><BotonTour tour={tour} /></>} />
 
       {esAdmin && (
         <div className="mb-5 space-y-3">

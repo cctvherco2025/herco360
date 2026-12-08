@@ -288,7 +288,7 @@ async def reportes_excel(desde: str, hasta: str, sucursal: Optional[str] = None,
     fila = 4 + len(filas) + 1
     cols = ['Tareas', 'A tiempo', 'Tarde', 'Incompletas', 'Abiertas', 'Fallas', 'Cumplimiento']
     for titulo, grupo in (('Por planificación', 'por_plan'), ('Por responsable', 'por_responsable'),
-                          ('Por sucursal', 'por_sucursal'), ('Por categoría', 'por_categoria')):
+                          ('Por sucursal', 'por_sucursal')):  # sin "Por categoría": no se muestran
         ws.cell(row=fila, column=1, value=titulo).font = Font(bold=True, size=12, color='1E395E')
         fila += 1
         encabezado(ws, fila, [titulo.replace('Por ', '').capitalize()] + cols)
@@ -305,20 +305,20 @@ async def reportes_excel(desde: str, hasta: str, sucursal: Optional[str] = None,
 
     # Detalle
     ws = wb.create_sheet('Detalle')
-    encabezado(ws, 1, ['Tarea', 'Planificación', 'Activo', 'Categoría', 'Sucursal', 'Checklist', 'Responsable', 'Fecha',
+    encabezado(ws, 1, ['Tarea', 'Planificación', 'Activo', 'Sucursal', 'Checklist', 'Responsable', 'Fecha',
                        'Vence', 'Hecha el', 'Estado', 'Fallas'],
-               [16, 26, 30, 16, 9, 30, 24, 11, 17, 17, 14, 8])
+               [16, 26, 30, 9, 30, 24, 11, 17, 17, 14, 8])
     for i, t in enumerate(d['tareas'], start=2):
-        vals = [t['numero'], f'{t["plan_numero"]} · {t["plan_nombre"]}', f'{t["activo_codigo"]} · {t["activo_nombre"]}', t['categoria'],
+        vals = [t['numero'], f'{t["plan_numero"]} · {t["plan_nombre"]}', f'{t["activo_codigo"]} · {t["activo_nombre"]}',
                 t['sucursal'], t['checklist'], t['responsable'], _dmy(t['fecha']), f'{_dmy(t["vence_en"])} {t["vence_en"][11:16]}',
                 f'{_dmy(t["completada_en"])} {(t["completada_en"] or "")[11:16]}'.strip(), t['estado_txt'], t.get('fallas') or 0]
         for j, v in enumerate(vals, start=1):
             ws.cell(row=i, column=j, value=v)
         if i % 2:
-            for j in range(1, 13):
+            for j in range(1, 12):
                 ws.cell(row=i, column=j).fill = gris
     ws.freeze_panes = 'A2'
-    ws.auto_filter.ref = f'A1:L{max(1, len(d["tareas"]) + 1)}'
+    ws.auto_filter.ref = f'A1:K{max(1, len(d["tareas"]) + 1)}'
 
     # Fallas (con la primera foto de cada una)
     ws = wb.create_sheet('Fallas')

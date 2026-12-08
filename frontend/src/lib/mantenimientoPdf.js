@@ -315,7 +315,7 @@ export async function generateReporteMantPdf(d, filtrosTxt, { conFallas = true }
   ];
   const filas = (g) => g.map((x) => [x.nombre, x.total, x.a_tiempo, x.tardias, x.incompletas, x.fallas, pctTxt(x.cumplimiento)]);
   [['Por planificación', 'por_plan', 'Planificación'], ['Por responsable', 'por_responsable', 'Responsable'],
-    ['Por sucursal', 'por_sucursal', 'Sucursal'], ['Por categoría', 'por_categoria', 'Categoría']].forEach(([titulo, k, col]) => {
+    ['Por sucursal', 'por_sucursal', 'Sucursal']].forEach(([titulo, k, col]) => {
     if (!d[k].length) return;
     s.seccion(titulo);
     tabla(s, cols(col), filas(d[k]));

@@ -65,13 +65,6 @@ export function BarraFiltros({ f }) {
         </NativeSelect>
       </div>
       <div className="space-y-1">
-        <Label className="text-xs">Categoría</Label>
-        <NativeSelect value={f.categoria} onChange={f.setCategoria} className="h-10 w-[170px]" aria-label="Categoría">
-          <option value="">Todas</option>
-          {f.opciones.categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-        </NativeSelect>
-      </div>
-      <div className="space-y-1">
         <Label className="text-xs">Planificación</Label>
         <NativeSelect value={f.plan} onChange={f.setPlan} className="h-10 w-[200px]" aria-label="Planificación">
           <option value="">Todas</option>
@@ -168,7 +161,7 @@ export default function Reportes() {
     finally { setBajando(null); }
   };
 
-  const VISTAS = [['por_plan', 'Planificación'], ['por_responsable', 'Responsable'], ['por_sucursal', 'Sucursal'], ['por_categoria', 'Categoría']];
+  const VISTAS = [['por_plan', 'Planificación'], ['por_responsable', 'Responsable'], ['por_sucursal', 'Sucursal']];
   return (
     <div>
       <BarraFiltros f={f} />

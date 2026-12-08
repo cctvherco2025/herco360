@@ -115,6 +115,18 @@ let webpackConfig = {
 };
 
 webpackConfig.devServer = (devServerConfig) => {
+  // "ResizeObserver loop…" es un aviso inofensivo del navegador (lo dispara,
+  // por ejemplo, un desplegable con buscador dentro de una ventana). Solo en
+  // desarrollo tapaba la pantalla con el cuadro rojo de errores.
+  const overlay = devServerConfig.client?.overlay;
+  devServerConfig.client = {
+    ...(devServerConfig.client || {}),
+    overlay: {
+      ...(overlay && typeof overlay === "object" ? overlay : { errors: true, warnings: false }),
+      runtimeErrors: (error) => !/ResizeObserver loop/.test(error?.message || ""),
+    },
+  };
+
   // Add health check endpoints if enabled
   if (config.enableHealthCheck && setupHealthEndpoints && healthPluginInstance) {
     const originalSetupMiddlewares = devServerConfig.setupMiddlewares;

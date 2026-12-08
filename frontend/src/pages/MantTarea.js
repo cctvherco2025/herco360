@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  ArrowLeft, Camera, X, Loader2, CheckCircle2, AlertTriangle, MinusCircle, ChevronLeft, ChevronRight, Info, UserRoundCog, Ban, CalendarClock,
+  ArrowLeft, Camera, X, Loader2, CheckCircle2, AlertTriangle, MinusCircle, ChevronRight, Info, UserRoundCog, Ban, CalendarClock,
   Square, CheckSquare, FileDown,
 } from 'lucide-react';
 import api from '@/lib/api';
@@ -74,12 +74,64 @@ function Fotos({ fotos, onAdd, onRemove, requerida }) {
   );
 }
 
-function Pregunta({ it, n, total, r, fotos, onChange, onAddFoto, onRemoveFoto, mostrarError, grande }) {
+// Algo contestado (o, si es opcional, que se pasó a propósito).
+const tieneValor = (it, r, fotos) => {
+  if (EXTREMOS[it.id] || it.tipo === 'foto') return (fotos || []).length > 0;
+  const v = r?.valor;
+  return !(v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length) || (it.tipo === 'check' && !v));
+};
+// Estas se contestan con un toque: al elegir una respuesta que no es falla, sigue la próxima.
+const UN_TOQUE = ['estado', 'unica'];
+
+function textoRespuesta(it, r, fotos) {
+  const n = (fotos || []).length;
+  if (EXTREMOS[it.id] || it.tipo === 'foto') return n ? `${n} foto${n === 1 ? '' : 's'}` : 'Sin foto';
+  const v = r?.valor;
+  if (!tieneValor(it, r, fotos)) return 'Sin respuesta';
+  if (it.tipo === 'estado') return ETQ_ESTADO[v];
+  if (it.tipo === 'multiple') return v.join(', ');
+  if (it.tipo === 'check') return 'Hecho';
+  if (it.tipo === 'numero') return `${v}${it.unidad ? ` ${it.unidad}` : ''}`;
+  return String(v);
+}
+
+// Pregunta ya contestada: una línea con la respuesta; al tocarla se abre para cambiarla.
+function FilaContestada({ it, n, r, fotos, onClick }) {
+  const v = r?.valor;
+  const falla = esFalla(it, v);
+  const sin = !tieneValor(it, r, fotos);
+  const color = falla ? 'bg-[rgba(220,38,38,0.1)] text-[#dc2626]'
+    : sin || v === 'na' ? 'bg-muted text-muted-foreground'
+      : 'bg-[rgba(22,163,74,0.12)] text-[#15803d] dark:text-[#4ade80]';
+  const titulo = EXTREMOS[it.id] ? EXTREMOS[it.id].titulo : `${n}. ${it.texto}`;
+  return (
+    <button type="button" onClick={onClick} title="Toca para cambiar" data-testid="mant-contestada"
+      className="flex w-full items-center gap-3 rounded-[14px] border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/40">
+      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16a34a]" />
+      <span className="min-w-0 flex-1 text-sm text-muted-foreground">{titulo}</span>
+      <span className={`max-w-[45%] shrink-0 truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${color}`}>{textoRespuesta(it, r, fotos)}</span>
+    </button>
+  );
+}
+
+// Pregunta que todavía no toca: solo su texto (se puede abrir igual).
+function FilaEspera({ it, n, onClick }) {
+  const titulo = EXTREMOS[it.id] ? EXTREMOS[it.id].titulo : `${n}. ${it.texto}`;
+  return (
+    <button type="button" onClick={onClick} data-testid="mant-espera"
+      className="flex w-full items-center gap-3 rounded-[14px] border border-dashed bg-card/60 px-4 py-3 text-left text-sm text-muted-foreground hover:bg-muted/40">
+      <span className="h-4 w-4 shrink-0 rounded-full border-2 border-muted-foreground/30" />
+      <span className="min-w-0 flex-1">{titulo}</span>
+    </button>
+  );
+}
+
+function Pregunta({ it, n, total, r, fotos, onChange, onAddFoto, onRemoveFoto, mostrarError, grande, pie, actual }) {
   const err = mostrarError ? falta(it, r, fotos) : null;
   const set = (k, v) => onChange({ ...(r || {}), [k]: v });
   const v = r?.valor;
   return (
-    <div className={`rounded-[18px] border bg-card shadow-card p-4 sm:p-5 space-y-3 ${err ? 'border-[#dc2626]/60' : ''}`} data-testid="mant-pregunta">
+    <div className={`rounded-[18px] border bg-card shadow-card p-4 sm:p-5 space-y-3 ${err ? 'border-[#dc2626]/60' : actual ? 'border-[#00a5df] ring-2 ring-[rgba(0,165,223,0.18)]' : ''}`} data-testid="mant-pregunta">
       <div>
         <p className="text-[11px] font-semibold text-muted-foreground">
           Pregunta {n} de {total}{!it.obligatorio && it.tipo !== 'foto' ? ' · opcional' : ''}{it.tipo === 'multiple' ? ' · puedes elegir varias' : ''}
@@ -160,11 +212,12 @@ function Pregunta({ it, n, total, r, fotos, onChange, onAddFoto, onRemoveFoto, m
         </div>
       )}
       {err && <p className="text-sm text-[#dc2626]">{err}</p>}
+      {pie}
     </div>
   );
 }
 
-function Extremo({ clave, r, fotos, onChange, onAddFoto, onRemoveFoto, mostrarError, grande }) {
+function Extremo({ clave, r, fotos, onChange, onAddFoto, onRemoveFoto, mostrarError, grande, pie }) {
   const e = EXTREMOS[clave];
   const err = mostrarError && !(fotos || []).length ? 'Agrega al menos una foto' : null;
   return (
@@ -178,6 +231,7 @@ function Extremo({ clave, r, fotos, onChange, onAddFoto, onRemoveFoto, mostrarEr
       <Textarea rows={2} value={r?.comentario || ''} onChange={(ev) => onChange({ ...(r || {}), comentario: ev.target.value })}
         placeholder={clave === ANTES ? 'Cómo estaba (opcional)' : 'Cómo quedó (opcional)'} />
       {err && <p className="text-sm text-[#dc2626]">{err}</p>}
+      {pie}
     </div>
   );
 }
@@ -356,10 +410,12 @@ export default function MantTarea() {
   const [resp, setResp] = useState({});
   const [fotos, setFotos] = useState({});
   const [obs, setObs] = useState('');
-  const [paso, setPaso] = useState(0);
+  const [abierta, setAbierta] = useState(null); // una ya contestada que se abrió para cambiarla
+  const [vistos, setVistos] = useState([]); // opcionales que se pasaron sin contestar
   const [verErrores, setVerErrores] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const cargado = useRef(false);
+  const irA = useRef(null); // id de la pregunta a la que hay que llevar la pantalla
   const KEY = `mant_tarea_${id}`;
 
   const load = useCallback(async () => {
@@ -374,7 +430,7 @@ export default function MantTarea() {
     cargado.current = true;
     idbGet(KEY).then((b) => {
       if (!b) return;
-      setResp(b.resp || {}); setObs(b.obs || '');
+      setResp(b.resp || {}); setObs(b.obs || ''); setVistos(b.vistos || []);
       setFotos(Object.fromEntries(Object.entries(b.fotos || {}).map(([k, arr]) => [k, arr.map((f) => ({ ...f, dataUrl: URL.createObjectURL(f.blob) }))])));
       toast.message('Recuperamos lo que llevabas');
     });
@@ -383,10 +439,17 @@ export default function MantTarea() {
   useEffect(() => {
     if (!data?.puede_hacer || !cargado.current) return;
     const h = setTimeout(() => {
-      idbSet(KEY, { resp, obs, fotos: Object.fromEntries(Object.entries(fotos).map(([k, arr]) => [k, arr.map(({ key, blob }) => ({ key, blob }))])) });
+      idbSet(KEY, { resp, obs, vistos, fotos: Object.fromEntries(Object.entries(fotos).map(([k, arr]) => [k, arr.map(({ key, blob }) => ({ key, blob }))])) });
     }, 400);
     return () => clearTimeout(h);
-  }, [resp, fotos, obs, data, KEY]);
+  }, [resp, fotos, obs, vistos, data, KEY]);
+  // al pasar a la siguiente pregunta, llevarla a la vista
+  useEffect(() => {
+    if (!irA.current) return;
+    const el = document.querySelector(`[data-paso="${irA.current}"]`);
+    irA.current = null;
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
 
   if (error) {
     return (
@@ -419,11 +482,25 @@ export default function MantTarea() {
   const removeFoto = (itemId) => (key) => setFotos((x) => ({ ...x, [itemId]: (x[itemId] || []).filter((f) => f.key !== key) }));
   const pendientes = pasosLlenar.map((it, i) => [i, falta(it, resp[it.id], fotos[it.id])]).filter(([, e]) => e);
 
+  // lista: sin nada pendiente y, o se contestó con un toque (Bien, Falla, No aplica, una opción),
+  // o se confirmó con "Listo" (números, textos, fotos…: así no se cierra mientras se escribe)
+  const hecha = (p) => !falta(p, resp[p.id], fotos[p.id])
+    && ((UN_TOQUE.includes(p.tipo) && !EXTREMOS[p.id] && tieneValor(p, resp[p.id], fotos[p.id])) || vistos.includes(p.id));
+  const iActual = pasosLlenar.findIndex((p) => !hecha(p));
+  const hechas = pasosLlenar.filter(hecha).length;
+  const avanzar = (id) => {
+    setVistos((x) => (x.includes(id) ? x : [...x, id]));
+    setAbierta(null);
+    const sig = pasosLlenar.find((p) => p.id !== id && !hecha(p));
+    irA.current = sig ? sig.id : 'final';
+  };
+
   const enviar = async () => {
     if (pendientes.length) {
       setVerErrores(true);
       toast.error(`Falta completar ${pendientes.length} pregunta${pendientes.length === 1 ? '' : 's'}`);
-      if (esMovil) setPaso(pendientes[0][0]);
+      const p = pasosLlenar[pendientes[0][0]];
+      setAbierta(p.id); irA.current = p.id;
       return;
     }
     const fallas = items.filter((it) => esFalla(it, resp[it.id]?.valor)).length;
@@ -453,15 +530,46 @@ export default function MantTarea() {
     } finally { setEnviando(false); }
   };
 
-  const preguntaProps = (it, i) => ({
-    it, n: i + 1, total: items.length, r: resp[it.id], fotos: fotos[it.id] || [], mostrarError: verErrores,
-    onChange: (r) => setResp((x) => ({ ...x, [it.id]: r })), onAddFoto: addFoto(it.id), onRemoveFoto: removeFoto(it.id),
-  });
-  // un paso: el antes / el después, o una pregunta (numerada sin contar el antes)
-  const renderPaso = (p, grande) => (EXTREMOS[p.id]
-    ? <Extremo key={p.id} clave={p.id} r={resp[p.id]} fotos={fotos[p.id] || []} mostrarError={verErrores} grande={grande}
-        onChange={(r) => setResp((x) => ({ ...x, [p.id]: r }))} onAddFoto={addFoto(p.id)} onRemoveFoto={removeFoto(p.id)} />
-    : <Pregunta key={p.id} {...preguntaProps(p, items.indexOf(p))} grande={grande} />);
+  // al elegir Bien / No aplica (o una opción que no es falla) sigue la próxima sola
+  const cambiar = (p) => (r) => {
+    setResp((x) => ({ ...x, [p.id]: r }));
+    const cambio = r?.valor !== resp[p.id]?.valor;
+    if (cambio && UN_TOQUE.includes(p.tipo) && r?.valor && !esFalla(p, r.valor) && !falta(p, r, fotos[p.id])) avanzar(p.id);
+  };
+  // el botón al pie de la pregunta abierta, cuando no se contesta con un toque
+  const pieDe = (p, actual) => {
+    const err = falta(p, resp[p.id], fotos[p.id]);
+    const conValor = tieneValor(p, resp[p.id], fotos[p.id]);
+    const unToque = UN_TOQUE.includes(p.tipo) && !EXTREMOS[p.id] && !esFalla(p, resp[p.id]?.valor);
+    if (err || (unToque && !(abierta === p.id && conValor))) return null;
+    if (!actual && abierta !== p.id && !esFalla(p, resp[p.id]?.valor)) return null;
+    return (
+      <div className="flex justify-end">
+        <Button type="button" onClick={() => avanzar(p.id)} className="rounded-xl bg-[#1e395e] text-white hover:bg-[#162c49]" data-testid="mant-listo">
+          {conValor ? 'Listo' : 'Pasar (opcional)'} <ChevronRight className="ml-1 h-4 w-4" />
+        </Button>
+      </div>
+    );
+  };
+  // un paso: abierto (el que toca, uno que se abrió o una falla) o en una línea
+  const renderPaso = (p, i, grande) => {
+    const n = EXTREMOS[p.id] ? null : items.indexOf(p) + 1;
+    const esActual = i === iActual;
+    const abiertoP = esActual || abierta === p.id || esFalla(p, resp[p.id]?.valor) || (verErrores && falta(p, resp[p.id], fotos[p.id]));
+    let cont;
+    if (!abiertoP) {
+      cont = hecha(p)
+        ? <FilaContestada it={p} n={n} r={resp[p.id]} fotos={fotos[p.id]} onClick={() => setAbierta(p.id)} />
+        : <FilaEspera it={p} n={n} onClick={() => setAbierta(p.id)} />;
+    } else if (EXTREMOS[p.id]) {
+      cont = <Extremo clave={p.id} r={resp[p.id]} fotos={fotos[p.id] || []} mostrarError={verErrores} grande={grande} pie={pieDe(p, esActual)}
+        onChange={(r) => setResp((x) => ({ ...x, [p.id]: r }))} onAddFoto={addFoto(p.id)} onRemoveFoto={removeFoto(p.id)} />;
+    } else {
+      cont = <Pregunta it={p} n={n} total={items.length} r={resp[p.id]} fotos={fotos[p.id] || []} mostrarError={verErrores} grande={grande} actual={esActual}
+        onChange={cambiar(p)} onAddFoto={addFoto(p.id)} onRemoveFoto={removeFoto(p.id)} pie={pieDe(p, esActual)} />;
+    }
+    return <div key={p.id} data-paso={p.id} className="scroll-mt-24">{cont}</div>;
+  };
 
   const encabezado = (
     <div className="mb-4 rounded-[18px] border bg-card shadow-card p-4 flex gap-3">
@@ -517,10 +625,10 @@ export default function MantTarea() {
     );
   }
 
-  // Llenar: celular paso a paso; PC todo en una columna
-  const enResumen = esMovil && paso >= pasosLlenar.length;
+  // Llenar: todo en una pantalla; la que toca abierta y las contestadas en una línea
+  const listo = hechas === pasosLlenar.length;
   return (
-    <div className="max-w-[760px] mx-auto pt-2 pb-24 sm:pb-6">
+    <div className="max-w-[760px] mx-auto pt-2 pb-20">
       <button type="button" onClick={() => navigate('/mantenimiento')} className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Mis mantenimientos
       </button>
@@ -531,55 +639,31 @@ export default function MantTarea() {
         </p>
       )}
 
-      {esMovil ? (
-        <>
-          <div className="mb-3 h-1.5 rounded-full bg-muted overflow-hidden">
-            <div className="h-full bg-[#00a5df] transition-all" style={{ width: `${Math.min(100, (paso / pasosLlenar.length) * 100)}%` }} />
-          </div>
-          {enResumen ? (
-            <div className="rounded-[18px] border bg-card shadow-card p-4 space-y-3">
-              <p className="font-medium">Observaciones generales <span className="text-muted-foreground font-normal">(opcional)</span></p>
-              <Textarea rows={3} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Algo más que deba saber el supervisor" />
-              <p className="text-sm text-muted-foreground">
-                {pendientes.length ? `Faltan ${pendientes.length} pregunta${pendientes.length === 1 ? '' : 's'} por completar.` : 'Todo listo para enviar.'}
-              </p>
-            </div>
-          ) : renderPaso(pasosLlenar[paso], true)}
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur px-4 py-3 flex gap-2"
-            style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
-            <Button variant="outline" className="rounded-xl h-12 flex-1" disabled={paso === 0} onClick={() => setPaso((p) => p - 1)}>
-              <ChevronLeft className="h-4 w-4 mr-1" /> Anterior
-            </Button>
-            {enResumen ? (
-              <Button className="rounded-xl h-12 flex-[2] bg-[#1e395e] hover:bg-[#162c49] text-white" disabled={enviando} onClick={enviar} data-testid="mant-enviar">
-                {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Enviar'}
-              </Button>
-            ) : (
-              <Button className="rounded-xl h-12 flex-[2] bg-[#1e395e] hover:bg-[#162c49] text-white" data-testid="mant-siguiente"
-                onClick={() => {
-                  const e = falta(pasosLlenar[paso], resp[pasosLlenar[paso].id], fotos[pasosLlenar[paso].id]);
-                  if (e) { setVerErrores(true); toast.error(e); return; }
-                  setPaso((p) => p + 1);
-                }}>
-                Siguiente <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
-            )}
-          </div>
-        </>
-      ) : (
-        <div className="space-y-3">
-          {pasosLlenar.map((p) => renderPaso(p, false))}
-          <div className="rounded-[18px] border bg-card shadow-card p-4 space-y-2">
-            <Label htmlFor="mant-obs">Observaciones generales <span className="text-muted-foreground font-normal">(opcional)</span></Label>
-            <Textarea id="mant-obs" rows={3} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Algo más que deba saber el supervisor" />
-          </div>
-          <div className="flex justify-end">
-            <Button className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white min-w-[200px] h-11" disabled={enviando} onClick={enviar} data-testid="mant-enviar">
-              {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Enviar mantenimiento'}
-            </Button>
-          </div>
+      <div className="space-y-2.5">
+        {pasosLlenar.map((p, i) => renderPaso(p, i, esMovil))}
+        <div data-paso="final" className="scroll-mt-24 rounded-[18px] border bg-card shadow-card p-4 space-y-2">
+          <Label htmlFor="mant-obs">Observaciones generales <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+          <Textarea id="mant-obs" rows={3} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Algo más que deba saber el supervisor" />
         </div>
-      )}
+      </div>
+
+      {/* barra fija: cuánto va y Enviar */}
+      {/* la barra va fija abajo; a la izquierda deja el espacio del menú (el mismo del AppLayout) */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur lg:left-[296px]"
+        style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
+        <div className="mx-auto flex max-w-[760px] items-center gap-3 px-4 pt-3 sm:px-6">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold" data-testid="mant-progreso">{hechas} de {pasosLlenar.length} contestadas</p>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full bg-[#00a5df] transition-all" style={{ width: `${(hechas / pasosLlenar.length) * 100}%` }} />
+            </div>
+          </div>
+          <Button className={`h-12 min-w-[130px] rounded-xl text-white ${listo ? 'bg-[#1e395e] hover:bg-[#162c49]' : 'bg-[#1e395e]/50 hover:bg-[#1e395e]/60'}`}
+            disabled={enviando} onClick={enviar} data-testid="mant-enviar">
+            {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Enviar'}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

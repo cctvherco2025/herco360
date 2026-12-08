@@ -22,7 +22,7 @@ export function pasosRecorrido({ verActivos, planificar, misTareas }) {
   if (verActivos) {
     pasos.push(
       { etapa: '1. Activos', ruta: '/activos', target: 'activos-nuevo', titulo: 'Registra el activo',
-        texto: 'Toca "Registrar activo", busca la categoría (NVR, aires, herramientas…) y llena sus datos. La plataforma le pone el código y crea su ficha con QR.' },
+        texto: 'Toca "Registrar equipo", elige el tipo y llena sus datos. La plataforma le pone el código y crea su ficha con QR.' },
       { etapa: '1. Activos', ruta: '/activos', target: 'activos-lista', titulo: 'La ficha del activo',
         texto: 'Toca un activo para ver su ficha: datos, foto, QR para pegar en el equipo, sus mantenimientos y todo su historial.' },
     );
