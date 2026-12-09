@@ -119,6 +119,42 @@ logging.basicConfig(level=logging.INFO,
 logger = logging.getLogger(__name__)
 
 
+# ── Memoria (Render reinició el backend por pasar 512 MB, 2026-12-09) ──────
+# Las fotos se bajan de R2 en hilos; en Linux cada hilo puede abrir su propia
+# "arena" de memoria que no se devuelve al sistema y la memoria del proceso
+# solo sube. Con 2 arenas se reutiliza. Solo aplica en Linux (Render).
+def _limitar_arenas():
+    try:
+        import ctypes
+        ctypes.CDLL('libc.so.6').mallopt(-8, 2)  # M_ARENA_MAX = 2
+    except Exception:
+        pass
+
+
+_limitar_arenas()
+
+
+def _memoria_mb():
+    """Memoria usada por el proceso (MB) en Linux; None en otros sistemas."""
+    try:
+        with open('/proc/self/status') as f:
+            for linea in f:
+                if linea.startswith('VmRSS:'):
+                    return int(linea.split()[1]) // 1024
+    except Exception:
+        return None
+
+
+async def memoria_log():
+    """Anota la memoria cada 10 minutos en el log de Render, para ver si crece."""
+    while True:
+        mb = _memoria_mb()
+        if mb is None:
+            return
+        logger.info(f'memoria: {mb} MB')
+        await asyncio.sleep(600)
+
+
 @app.on_event('startup')
 async def startup():
     try:
@@ -151,6 +187,7 @@ async def startup():
         logger.info('Object storage initialized')
     except Exception as e:
         logger.error(f'Storage init failed: {e}')
+    app.state.memoria_log = asyncio.get_running_loop().create_task(memoria_log())  # guardada: que no se pierda
     try:
         reminders.start()
     except Exception as e:

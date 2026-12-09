@@ -768,8 +768,8 @@ async def ver_imagen(fid: str, iid: str, user=Depends(get_current_user)):
     img = (f.get('imagenes') or {}).get(iid)
     if not img:
         raise HTTPException(status_code=404, detail='Imagen no encontrada')
-    content, ctype = await storage.get_object(img['path'])
-    return Response(content=content, media_type=img.get('content_type') or ctype)
+    obj = await storage.abrir(img['path'])
+    return obj.respuesta(img.get('content_type') or obj.ctype)
 
 
 # --------------------------------------------------------------------------- #
@@ -1300,9 +1300,9 @@ async def descargar_archivo(fid: str, rid: str, aid: str, user=Depends(get_curre
     meta = next((a for e in row.get('entries', []) for a in e.get('archivos', []) if a['id'] == aid), None)
     if not meta:
         raise HTTPException(status_code=404, detail='Archivo no encontrado')
-    content, ctype = await storage.get_object(meta['path'])
+    obj = await storage.abrir(meta['path'])
     nombre = (meta.get('nombre') or 'archivo').replace('"', '')
-    return Response(content=content, media_type=meta.get('content_type') or ctype,
+    return obj.respuesta(meta.get('content_type') or obj.ctype,
                     headers={'Content-Disposition': f'attachment; filename="{nombre}"'})
 
 

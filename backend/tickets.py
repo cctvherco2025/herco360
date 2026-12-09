@@ -336,11 +336,11 @@ async def foto(ticket_id: str, foto_id: str, user=Depends(require_modulo('seguim
     if not p:
         raise HTTPException(status_code=404, detail='Foto no encontrada')
     try:
-        content, ctype = await storage.get_object(p['path'])
+        obj = await storage.abrir(p['path'])
     except Exception as ex:
         logger.error(f'ticket photo download failed: {ex}')
         raise HTTPException(status_code=502, detail='No se pudo descargar la foto')
-    return Response(content=content, media_type=p.get('content_type', ctype))
+    return obj.respuesta(p.get('content_type', obj.ctype))
 
 
 # --------------------------------------------------------------------------- #

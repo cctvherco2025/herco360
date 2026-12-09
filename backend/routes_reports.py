@@ -158,12 +158,12 @@ async def download_report(report_id: str, user=Depends(require_reports_access)):
     if not (_sees_all(user) or rep['uploaded_by'] == user['id'] or rep['sucursal'] == user.get('sucursal')):
         raise HTTPException(status_code=403, detail='No tienes acceso a este informe')
     try:
-        content, ctype = await storage.get_object(rep['storage_path'])
+        obj = await storage.abrir(rep['storage_path'])
     except Exception as e:
         logger.error(f'download failed: {e}')
         raise HTTPException(status_code=502, detail='No se pudo descargar el archivo')
     fname = rep.get('original_filename', f'informe.{rep.get("ext", "bin")}')
-    return Response(content=content, media_type=rep.get('content_type', ctype),
+    return obj.respuesta(rep.get('content_type', obj.ctype),
                     headers={'Content-Disposition': f'attachment; filename="{fname}"'})
 
 

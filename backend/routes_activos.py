@@ -832,11 +832,11 @@ async def get_foto(activo_id: str, photo_id: str, user=Depends(require_modulo('a
     if not photo:
         raise HTTPException(status_code=404, detail='Foto no encontrada')
     try:
-        content, ctype = await storage.get_object(photo['path'])
+        obj = await storage.abrir(photo['path'])
     except Exception as e:
         logger.error(f'photo download failed: {e}')
         raise HTTPException(status_code=502, detail='No se pudo descargar la foto')
-    return Response(content=content, media_type=photo.get('content_type', ctype))
+    return obj.respuesta(photo.get('content_type', obj.ctype))
 
 
 # ── Baja, reactivar, eliminar ────────────────────────────────────
@@ -1078,11 +1078,11 @@ async def archivo_bitacora(activo_id: str, eid: str, fid: str, user=Depends(requ
     if not a:
         raise HTTPException(status_code=404, detail='Archivo no encontrado')
     try:
-        content, ctype = await storage.get_object(a['path'])
+        obj = await storage.abrir(a['path'])
     except Exception as ex:
         logger.error(f'bitacora download failed: {ex}')
         raise HTTPException(status_code=502, detail='No se pudo descargar el archivo')
-    return Response(content=content, media_type=a.get('content_type', ctype),
+    return obj.respuesta(a.get('content_type', obj.ctype),
                     headers={'Content-Disposition': f'inline; filename="{a.get("nombre") or fid}"'})
 
 

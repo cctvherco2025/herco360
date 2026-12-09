@@ -719,8 +719,8 @@ async def ver_archivo(aid: str, archivo_id: str, user=Depends(get_current_user))
     meta = metas_de(a).get(archivo_id)
     if not meta:
         raise HTTPException(status_code=404, detail='Archivo no encontrado')
-    content, ctype = await storage.get_object(meta['path'])
-    return Response(content=content, media_type=meta.get('content_type') or ctype)
+    obj = await storage.abrir(meta['path'])
+    return obj.respuesta(meta.get('content_type') or obj.ctype)
 
 
 async def al_enviar(f: dict, a: dict, resp: dict, quien: dict, reenvio: bool) -> Optional[dict]:

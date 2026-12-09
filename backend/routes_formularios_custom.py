@@ -884,11 +884,11 @@ async def ver_foto_borrador(form_id: str, photo_id: str, user=Depends(get_curren
     if not f:
         raise HTTPException(status_code=404, detail='Foto no encontrada')
     try:
-        content, ctype = await storage.get_object(f['path'])
+        obj = await storage.abrir(f['path'])
     except Exception as ex:
         logger.error(f'draft photo download failed: {ex}')
         raise HTTPException(status_code=502, detail='No se pudo descargar la foto')
-    return Response(content=content, media_type=f.get('content_type', ctype))
+    return obj.respuesta(f.get('content_type', obj.ctype))
 
 
 # --------------------------------------------------------------------------- #
@@ -1269,11 +1269,11 @@ async def get_response_photo(form_id: str, resp_id: str, photo_id: str, user=Dep
     if not photo:
         raise HTTPException(status_code=404, detail='Foto no encontrada')
     try:
-        content, ctype = await storage.get_object(photo['path'])
+        obj = await storage.abrir(photo['path'])
     except Exception as ex:
         logger.error(f'photo download failed: {ex}')
         raise HTTPException(status_code=502, detail='No se pudo descargar la foto')
-    return Response(content=content, media_type=photo.get('content_type', ctype))
+    return obj.respuesta(photo.get('content_type', obj.ctype))
 
 
 def _por_promocion(form: dict, responses: list) -> list:

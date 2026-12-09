@@ -375,11 +375,11 @@ async def get_photo(aud_id: str, photo_id: str, user=Depends(require_etiquetas_a
     if not photo:
         raise HTTPException(status_code=404, detail='Foto no encontrada')
     try:
-        content, ctype = await storage.get_object(photo['path'])
+        obj = await storage.abrir(photo['path'])
     except Exception as e:
         logger.error(f'photo download failed: {e}')
         raise HTTPException(status_code=502, detail='No se pudo descargar la foto')
-    return Response(content=content, media_type=photo.get('content_type', ctype))
+    return obj.respuesta(photo.get('content_type', obj.ctype))
 
 
 # ── Estadísticas (administrador) ─────────────────────────────────
@@ -443,7 +443,10 @@ async def _thumb(path, size=FOTO_MAX):
     from PIL import Image as PILImage, ImageOps
     try:
         content, _ = await storage.get_object(path)
-        im = ImageOps.exif_transpose(PILImage.open(io.BytesIO(content))).convert('RGB')
+        im = PILImage.open(io.BytesIO(content))
+        im.draft('RGB', (max(size),) * 2)  # JPEG: se abre ya reducido (poca memoria)
+        del content
+        im = ImageOps.exif_transpose(im).convert('RGB')
         im.thumbnail(size)
         buf = io.BytesIO()
         im.save(buf, 'JPEG', quality=82)

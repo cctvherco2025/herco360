@@ -530,12 +530,12 @@ async def archivo(tarea_id: str, archivo_id: str, user=Depends(require_modulo('t
     if not p:
         raise HTTPException(status_code=404, detail='Documento no encontrado')
     try:
-        content, ctype = await storage.get_object(p['path'])
+        obj = await storage.abrir(p['path'])
     except Exception as ex:
         logger.error(f'tarea file download failed: {ex}')
         raise HTTPException(status_code=502, detail='No se pudo descargar el documento')
     nombre = p.get('nombre') or 'documento'
-    return Response(content=content, media_type=p.get('content_type', ctype),
+    return obj.respuesta(p.get('content_type', obj.ctype),
                     headers={'Content-Disposition': f"attachment; filename*=UTF-8''{quote(nombre)}"})
 
 
@@ -551,11 +551,11 @@ async def foto(tarea_id: str, foto_id: str, user=Depends(require_modulo('tareas'
     if not p:
         raise HTTPException(status_code=404, detail='Foto no encontrada')
     try:
-        content, ctype = await storage.get_object(p['path'])
+        obj = await storage.abrir(p['path'])
     except Exception as ex:
         logger.error(f'tarea photo download failed: {ex}')
         raise HTTPException(status_code=502, detail='No se pudo descargar la foto')
-    return Response(content=content, media_type=p.get('content_type', ctype))
+    return obj.respuesta(p.get('content_type', obj.ctype))
 
 
 # --------------------------------------------------------------------------- #

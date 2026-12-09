@@ -402,11 +402,11 @@ async def get_photo(rec_id: str, photo_id: str, user=Depends(require_recorridos_
     if not photo:
         raise HTTPException(status_code=404, detail='Foto no encontrada')
     try:
-        content, ctype = await storage.get_object(photo['path'])
+        obj = await storage.abrir(photo['path'])
     except Exception as e:
         logger.error(f'photo download failed: {e}')
         raise HTTPException(status_code=502, detail='No se pudo descargar la foto')
-    return Response(content=content, media_type=photo.get('content_type', ctype))
+    return obj.respuesta(photo.get('content_type', obj.ctype))
 
 
 # ── Estadísticas e informes (administrador) ──────────────────────
@@ -475,6 +475,8 @@ async def _thumb(path):
     try:
         content, _ = await storage.get_object(path)
         im = PILImage.open(io.BytesIO(content))
+        im.draft('RGB', (THUMB_PX, THUMB_PX))  # JPEG: se abre ya reducido (poca memoria)
+        del content
         im = im.convert('RGB')
         im.thumbnail((THUMB_PX, THUMB_PX))
         buf = io.BytesIO()

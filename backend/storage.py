@@ -75,7 +75,8 @@ def _get_s3():
         aws_access_key_id=R2_ACCESS_KEY_ID,
         aws_secret_access_key=R2_SECRET_ACCESS_KEY,
         region_name="auto",
-        config=Config(signature_version="s3v4"),
+        # varias fotos se piden a la vez (una pantalla con 20+): más conexiones
+        config=Config(signature_version="s3v4", max_pool_connections=32),
     )
     return _s3_client
 
@@ -154,3 +155,48 @@ async def put_object(path: str, data: bytes, content_type: str) -> dict:
 
 async def get_object(path: str):
     return await asyncio.to_thread(_get_sync, path)
+
+
+# ===================== Enviar archivos sin cargarlos en memoria =====================
+# Antes cada foto se bajaba entera de R2 a la memoria del servidor y luego se
+# mandaba; una pantalla con 20+ fotos grandes a la vez llenó los 512 MB de
+# Render (reinicio del 2026-12-09). Ahora el archivo pasa por partes de 64 KB.
+TROZO = 64 * 1024
+
+
+class Objeto:
+    """Un archivo abierto en el almacenamiento, listo para mandarse."""
+
+    def __init__(self, ctype, cuerpo=None, largo=None, datos=None):
+        self.ctype = ctype or "application/octet-stream"
+        self._cuerpo, self._largo, self._datos = cuerpo, largo, datos
+
+    def _trozos(self):
+        try:
+            for t in self._cuerpo.iter_chunks(TROZO):
+                yield t
+        finally:
+            self._cuerpo.close()
+
+    def respuesta(self, media_type=None, headers=None):
+        from starlette.responses import Response, StreamingResponse
+        h = {"Cache-Control": "private, max-age=3600", **(headers or {})}
+        if self._datos is not None:
+            return Response(content=self._datos, media_type=media_type or self.ctype, headers=h)
+        if self._largo is not None:
+            h["Content-Length"] = str(self._largo)
+        # iterador normal: Starlette lo recorre en otro hilo sin trabar el servidor
+        return StreamingResponse(self._trozos(), media_type=media_type or self.ctype, headers=h)
+
+
+def _abrir_sync(path):
+    if provider() == "r2":
+        obj = _get_s3().get_object(Bucket=R2_BUCKET, Key=path)
+        return Objeto(obj.get("ContentType"), cuerpo=obj["Body"], largo=obj.get("ContentLength"))
+    datos, ctype = _emergent_get(path)
+    return Objeto(ctype, datos=datos)
+
+
+async def abrir(path: str) -> Objeto:
+    """Abre el archivo (falla aquí si no existe) para mandarlo con .respuesta()."""
+    return await asyncio.to_thread(_abrir_sync, path)

@@ -1285,11 +1285,11 @@ async def foto(tid: str, pid: str, user=Depends(require_modulo('mis_mant', 'plan
     if not ph:
         raise HTTPException(status_code=404, detail='Foto no encontrada')
     try:
-        content, ctype = await storage.get_object(ph['path'])
+        obj = await storage.abrir(ph['path'])
     except Exception as e:
         logger.error(f'mant photo download failed: {e}')
         raise HTTPException(status_code=502, detail='No se pudo descargar la foto')
-    return Response(content=content, media_type=ph.get('content_type', ctype))
+    return obj.respuesta(ph.get('content_type', obj.ctype))
 
 
 @router.get('/tareas/{tid}/foto-activo')
@@ -1304,11 +1304,11 @@ async def foto_activo(tid: str, user=Depends(require_modulo('mis_mant', 'planes'
     if not ph:
         raise HTTPException(status_code=404, detail='El activo no tiene foto')
     try:
-        content, ctype = await storage.get_object(ph['path'])
+        obj = await storage.abrir(ph['path'])
     except Exception as e:
         logger.error(f'activo photo download failed: {e}')
         raise HTTPException(status_code=502, detail='No se pudo descargar la foto')
-    return Response(content=content, media_type=ph.get('content_type', ctype))
+    return obj.respuesta(ph.get('content_type', obj.ctype))
 
 
 # ── Agenda ───────────────────────────────────────────────────────

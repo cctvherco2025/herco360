@@ -228,7 +228,10 @@ async def _thumb(path):
     from PIL import Image as PILImage, ImageOps
     try:
         content, _ = await storage.get_object(path)
-        im = ImageOps.exif_transpose(PILImage.open(io.BytesIO(content))).convert('RGB')
+        im = PILImage.open(io.BytesIO(content))
+        im.draft('RGB', (max(FOTO_MAX),) * 2)  # JPEG: se abre ya reducido (poca memoria)
+        del content
+        im = ImageOps.exif_transpose(im).convert('RGB')
         im.thumbnail(FOTO_MAX)
         buf = io.BytesIO()
         im.save(buf, 'JPEG', quality=80)
