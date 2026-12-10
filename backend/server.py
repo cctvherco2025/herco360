@@ -19,6 +19,8 @@ import storage
 import reminders
 import tareas
 import planogramas
+import bitacora
+import eccp
 import formularios_asignaciones
 import formularios_resultados
 import formularios_v2
@@ -98,6 +100,8 @@ api_router.include_router(promo_tareas.router)
 api_router.include_router(tickets.router)
 api_router.include_router(tareas.router)
 api_router.include_router(planogramas.router)
+api_router.include_router(bitacora.router)
+api_router.include_router(eccp.router)
 
 app.include_router(api_router)
 
@@ -168,6 +172,8 @@ async def startup():
         await routes_activos.ensure_indexes()
         await routes_activos.ensure_defaults()
         await mantenimiento.ensure_indexes()
+        await bitacora.asegurar_indices()
+        await eccp.asegurar_indices()
         import promo_revisores
         await promo_revisores.cargar(forzar=True)  # revisores por categoría de Promociones, en memoria
     except Exception as e:

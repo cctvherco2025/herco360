@@ -54,7 +54,9 @@ MODULOS = [
         ('tareas.validar', 'Validar o devolver', 'hacer'),
         ('tareas.cancelar', 'Cancelar', 'admin'),
         ('tareas.eliminar', 'Eliminar', 'admin')]),
-    ('general', 'reportes', 'Reportes', True, []),
+    ('general', 'reportes', 'Reportes', True, [
+        ('reportes.todas', 'Ver todas las tiendas (bitácora y tableros)', 'ver'),
+        ('reportes.bitacora', 'Registrar datos ECCP (bitácora, caritas, decomisos y demás)', 'hacer')]),
     ('general', 'cams', 'Reportes CAMS', True, []),
     ('general', 'planogramas', 'Planogramas', True, []),
     ('formularios', 'flos', 'Evaluación FLOS', True, [
@@ -150,7 +152,7 @@ SIN_CANDADO = ['agenda', 'sala', 'tareas', 'seguimientos', 'activos', 'checklist
 BASE = SIN_CANDADO + ['vacaciones', 'promos', 'mis_formularios']
 GESTOR = ['tareas.ver_equipo', 'tareas.crear', 'tareas.editar', 'tareas.validar', 'tareas.cancelar']
 FORMS_GERENTE = ['flos', 'rutina', 'rutina.llenar', 'promos.publicar', 'formularios']
-ECCP = ['reportes', 'guardias', 'guardias.registrar', 'recorridos', 'recorridos.registrar',
+ECCP = ['reportes', 'reportes.todas', 'reportes.bitacora', 'guardias', 'guardias.registrar', 'recorridos', 'recorridos.registrar',
         'etiquetas', 'etiquetas.registrar', 'etiquetas.todas', 'formularios']
 INV = ['inventario']
 APRUEBA = ['equipo', 'equipo.aprobar']   # aprueba y ve a quienes le reportan

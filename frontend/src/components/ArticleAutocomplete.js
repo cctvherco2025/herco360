@@ -67,7 +67,7 @@ export default function ArticleAutocomplete({ value, onChange, onSelect, fetchSu
           )}
           {!loading && suggestions.map((s) => (
             <button key={s.name} type="button"
-              onClick={() => { onChange(s.name); onSelect?.(s.name); setOpen(false); }}
+              onClick={() => { onChange(s.name); onSelect?.(s.name, s); setOpen(false); }}
               className="w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted">
               <span className="truncate">{s.name}</span>
               {s.hint != null && <span className="text-xs text-muted-foreground shrink-0">{s.hint}</span>}

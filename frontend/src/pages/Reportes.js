@@ -5,8 +5,13 @@ import { toast } from 'sonner';
 import {
   FileText, Upload, Download, Loader2, Lock, Send, Inbox, Store, CalendarDays,
   Tag, PackageX, Footprints, CheckCircle2, Clock, Trash2, MessageSquare,
-  FileSpreadsheet, X, UploadCloud, Filter, BadgeCheck, ShieldCheck,
+  FileSpreadsheet, X, UploadCloud, Filter, BadgeCheck, ShieldCheck, BarChart3, ClipboardList, Smile,
 } from 'lucide-react';
+import BitacoraTab from '@/components/bitacora/BitacoraTab';
+import Tableros from '@/components/bitacora/Tableros';
+import CaritasTab from '@/components/bitacora/CaritasTab';
+import DecomisosTab from '@/components/bitacora/DecomisosTab';
+import ActivacionTab from '@/components/bitacora/ActivacionTab';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { canAccessReports, SUCURSALES, REPORT_TYPES, reportTypeMeta } from '@/lib/constants';
@@ -443,6 +448,12 @@ export default function Reportes() {
   const [stats, setStats] = useState({ sent: 0, received: 0, pending: 0 });
   const [refreshKey, setRefreshKey] = useState(0);
   const bump = () => setRefreshKey((k) => k + 1);
+  const [bitMeta, setBitMeta] = useState(null);
+  const [tab, setTab] = useState(null);
+  useEffect(() => {
+    api.get('/bitacora/meta').then(({ data }) => { setBitMeta(data); setTab((t) => t || (data.puede_registrar ? 'bitacora' : 'tableros')); })
+      .catch(() => setTab((t) => t || 'enviar'));
+  }, []);
 
   const loadMeta = useCallback(async () => {
     try { const { data } = await api.get('/reports/meta'); setMeta(data); } catch (e) {}
@@ -468,15 +479,15 @@ export default function Reportes() {
           <h1 className="font-heading text-2xl sm:text-3xl font-semibold flex items-center gap-2">
             <FileText className="h-7 w-7 text-[#00a5df]" /> Reportes
           </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Entrega de informes ECCP a tu tienda</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Monitoreo ECCP, tableros e informes de tu tienda</p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(0,165,223,0.12)] text-[#00a5df] text-xs font-semibold px-3 py-1.5">
           <Lock className="h-3.5 w-3.5" /> Módulo restringido
         </span>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+      {/* Stats (de los informes en archivo) */}
+      {(tab === 'enviar' || tab === 'recibidos') && <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
         {statCards.map((s) => (
           <div key={s.label} className="rounded-[16px] bg-card border shadow-card p-4 flex items-center gap-3" data-testid={`report-stat-${s.label}`}>
             <span className="h-11 w-11 rounded-xl grid place-items-center shrink-0" style={{ backgroundColor: `${s.color}1f`, color: s.color }}><s.icon className="h-5 w-5" /></span>
@@ -486,17 +497,27 @@ export default function Reportes() {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
-      <Tabs defaultValue="enviar">
-        <TabsList className="rounded-xl mb-5">
+      {tab && <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="rounded-xl mb-5 flex-wrap h-auto">
+          {bitMeta && <TabsTrigger value="tableros" className="rounded-lg" data-testid="report-tab-tableros"><BarChart3 className="h-4 w-4 mr-1.5" /> Tableros</TabsTrigger>}
+          {bitMeta?.puede_registrar && <TabsTrigger value="bitacora" className="rounded-lg" data-testid="report-tab-bitacora"><ClipboardList className="h-4 w-4 mr-1.5" /> Bitácora</TabsTrigger>}
+          {bitMeta?.puede_registrar && <TabsTrigger value="caritas" className="rounded-lg" data-testid="report-tab-caritas"><Smile className="h-4 w-4 mr-1.5" /> Caritas</TabsTrigger>}
+          {bitMeta?.puede_registrar && <TabsTrigger value="decomisos" className="rounded-lg" data-testid="report-tab-decomisos"><PackageX className="h-4 w-4 mr-1.5" /> Decomisos</TabsTrigger>}
+          {bitMeta?.puede_registrar && <TabsTrigger value="activacion" className="rounded-lg" data-testid="report-tab-activacion"><Tag className="h-4 w-4 mr-1.5" /> Activación</TabsTrigger>}
           <TabsTrigger value="enviar" className="rounded-lg" data-testid="report-tab-enviar"><Send className="h-4 w-4 mr-1.5" /> Enviar</TabsTrigger>
           <TabsTrigger value="recibidos" className="rounded-lg" data-testid="report-tab-recibidos"><Inbox className="h-4 w-4 mr-1.5" /> Recibidos</TabsTrigger>
         </TabsList>
 
+        {bitMeta && <TabsContent value="tableros"><Tableros meta={bitMeta} /></TabsContent>}
+        {bitMeta?.puede_registrar && <TabsContent value="bitacora"><BitacoraTab meta={bitMeta} /></TabsContent>}
+        {bitMeta?.puede_registrar && <TabsContent value="caritas"><CaritasTab meta={bitMeta} /></TabsContent>}
+        {bitMeta?.puede_registrar && <TabsContent value="decomisos"><DecomisosTab meta={bitMeta} /></TabsContent>}
+        {bitMeta?.puede_registrar && <TabsContent value="activacion"><ActivacionTab meta={bitMeta} /></TabsContent>}
         <TabsContent value="enviar"><EnviarTab meta={meta} onChanged={bump} refreshKey={refreshKey} /></TabsContent>
         <TabsContent value="recibidos"><RecibidosTab meta={meta} onChanged={bump} refreshKey={refreshKey} /></TabsContent>
-      </Tabs>
+      </Tabs>}
     </div>
   );
 }

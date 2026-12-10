@@ -200,3 +200,29 @@ def _abrir_sync(path):
 async def abrir(path: str) -> Objeto:
     """Abre el archivo (falla aquí si no existe) para mandarlo con .respuesta()."""
     return await asyncio.to_thread(_abrir_sync, path)
+
+
+# ── Tipos de archivo permitidos (seguridad, 2026-12-09) ─────────────────────
+# El tipo lo manda el teléfono o la computadora; no se le cree a ciegas. Un
+# SVG o un HTML disfrazado de "imagen" puede llevar código que roba la sesión.
+TIPOS_FOTO = {"image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp",
+              "image/gif", "image/heic", "image/heif"}
+
+
+def _tipo_base(ctype) -> str:
+    return (ctype or "").split(";")[0].strip().lower()
+
+
+def seguro_en_linea(ctype) -> bool:
+    """¿Se puede mostrar en el navegador? Solo fotos normales y PDF."""
+    t = _tipo_base(ctype)
+    return t in TIPOS_FOTO or t == "application/pdf"
+
+
+def tipo_foto(ctype, detalle="Solo se permiten fotos (JPG, PNG o WEBP)") -> str:
+    """Tipo de una foto subida; sin tipo se toma como JPG. Rechaza lo demás."""
+    from fastapi import HTTPException
+    t = _tipo_base(ctype) or "image/jpeg"
+    if t not in TIPOS_FOTO:
+        raise HTTPException(status_code=400, detail=detalle)
+    return "image/jpeg" if t in ("image/jpg", "image/pjpeg") else t

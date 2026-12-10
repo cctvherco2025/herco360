@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Check, ChevronDown, Search, ImageOff } from 'lucide-react';
+import { Check, ChevronDown, Search, ImageOff, Plus } from 'lucide-react';
 import api from '@/lib/api';
 import { fmtHora } from '@/lib/time';
 import { fechaCorta } from '@/components/CalendarioFecha';
@@ -84,8 +84,9 @@ export function EstadoPlan({ estado }) {
 const sinAcentos = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /* Lista con buscador (desplegable propio, mismo estilo que el resto de la app):
-   opciones [{ id, label, sub }]. */
-export function Buscador({ value, onChange, opciones, placeholder = 'Elegir…', vacio = 'Nada coincide', id, className = '', disabled, testid }) {
+   opciones [{ id, label, sub }]. Con `onLibre` también acepta lo que se escriba
+   aunque no esté en la lista (se muestra con `textoLibre`). */
+export function Buscador({ value, onChange, opciones, placeholder = 'Elegir…', vacio = 'Nada coincide', id, className = '', disabled, testid, onLibre, textoLibre = '' }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const inputRef = useRef(null);
@@ -95,23 +96,36 @@ export function Buscador({ value, onChange, opciones, placeholder = 'Elegir…',
     return t ? opciones.filter((o) => sinAcentos(`${o.label} ${o.sub || ''}`).includes(t)) : opciones;
   }, [opciones, q]);
   useEffect(() => { if (open) { setQ(''); setTimeout(() => inputRef.current?.focus(), 0); } }, [open]);
+  const escrito = q.trim();
+  const ofrecerLibre = !!onLibre && !!escrito && !opciones.some((o) => sinAcentos(o.label) === sinAcentos(escrito));
+  const usarLibre = () => { onLibre(escrito); setOpen(false); };
+  const mostrado = sel ? sel.label : textoLibre;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" id={id} disabled={disabled} data-testid={testid}
           className={`flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm shadow-sm text-left disabled:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${className}`}>
-          <span className={`truncate ${sel ? '' : 'text-muted-foreground'}`}>{sel ? sel.label : placeholder}</span>
+          <span className={`truncate ${mostrado ? '' : 'text-muted-foreground'}`}>{mostrado || placeholder}</span>
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={4} className="p-0 w-[var(--radix-popover-trigger-width)] min-w-[240px] rounded-xl border bg-popover shadow-lg">
         <div className="relative border-b">
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…"
+          <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder={onLibre ? 'Buscar o escribir nombre…' : 'Buscar…'}
+            onKeyDown={(e) => { if (e.key === 'Enter' && ofrecerLibre && !lista.length) { e.preventDefault(); usarLibre(); } }}
             className="h-10 w-full bg-transparent pl-9 pr-3 text-sm outline-none" />
         </div>
         <div className="max-h-[260px] overflow-y-auto p-1" role="listbox">
-          {!lista.length && <p className="px-3 py-2.5 text-sm text-muted-foreground">{vacio}</p>}
+          {ofrecerLibre && (
+            <button type="button" onClick={usarLibre} data-testid={testid ? `${testid}-libre` : undefined}
+              className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-[rgba(60,190,246,0.1)] border-b border-dashed mb-1">
+              <Plus className="h-4 w-4 shrink-0 text-[#00a5df]" />
+              <span className="flex-1 min-w-0"><span className="block truncate">Usar «{escrito}»</span>
+                <span className="block text-[11px] text-muted-foreground">No está registrado en la app</span></span>
+            </button>
+          )}
+          {!lista.length && !ofrecerLibre && <p className="px-3 py-2.5 text-sm text-muted-foreground">{vacio}</p>}
           {lista.map((o) => (
             <button key={o.id} type="button" role="option" aria-selected={o.id === value}
               onClick={() => { onChange(o.id); setOpen(false); }}
