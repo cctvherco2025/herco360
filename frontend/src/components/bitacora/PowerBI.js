@@ -349,7 +349,7 @@ function Tarjeta({ v, filas, alto, color }) {
   );
 }
 
-function TablaPBI({ v, filas }) {
+function TablaPBI({ v, filas, elegida, onFila }) {
   const [orden, setOrden] = useState(null);
   const lista = useMemo(() => {
     if (!orden) return filas;
@@ -371,7 +371,10 @@ function TablaPBI({ v, filas }) {
         </thead>
         <tbody>
           {visibles.map((r, i) => (
-            <tr key={i} className="hover:bg-[#E6F6FC]" style={{ background: i % 2 ? '#F7F9FC' : '#FFFFFF', borderBottom: `1px solid ${T.rejilla}` }}>
+            <tr key={i} onClick={() => onFila?.(r)} className="cursor-pointer hover:bg-[#E6F6FC] transition-opacity" data-testid="pbi-fila"
+              style={r === elegida
+                ? { background: '#D6F0FB', boxShadow: `inset 4px 0 0 ${T.colores[0]}`, fontWeight: 700, borderBottom: `1px solid ${T.rejilla}` }
+                : { background: i % 2 ? '#F7F9FC' : '#FFFFFF', opacity: elegida ? 0.4 : 1, borderBottom: `1px solid ${T.rejilla}` }}>
               {v.cols.map((c) => <td key={c[0]} className={`px-3 py-1.5 align-top ${c[2] === 'L' ? 'text-right whitespace-nowrap font-semibold' : ''}`}>{celda(r, c)}</td>)}
             </tr>
           ))}
@@ -504,9 +507,14 @@ export default function PowerBI({ meta }) {
 
   // Filtros de la página (desplegables) y filtro cruzado (barra tocada)
   const filtradas = useMemo(() => datos.filas.filter((r) => Object.entries(filtros).every(([k, v]) => !v || r[k] === v)), [datos.filas, filtros]);
-  const filasDe = useCallback((v) => (sel && sel.vid !== v.id ? filtradas.filter((r) => r[sel.campo] === sel.valor) : filtradas), [filtradas, sel]);
+  const filasDe = useCallback((v) => {
+    if (!sel || sel.vid === v.id) return filtradas;
+    if (sel.fila) return filtradas.filter((r) => r === sel.fila); // renglón de la tabla
+    return filtradas.filter((r) => r[sel.campo] === sel.valor);
+  }, [filtradas, sel]);
   const opcionesDe = (campo) => [...new Set(datos.filas.filter((r) => Object.entries(filtros).every(([k, v]) => k === campo || !v || r[k] === v)).map((r) => r[campo]))].filter((x) => x != null && x !== '').sort();
   const tocar = (v, valor) => setSel((s) => (valor == null || (s && s.vid === v.id && s.valor === valor) ? null : { vid: v.id, campo: v.cat, valor }));
+  const tocarFila = (v, r) => setSel((s) => (s && s.vid === v.id && s.fila === r ? null : { vid: v.id, fila: r }));
   const restablecer = () => { setFiltros({}); setSel(null); };
 
   // Pantalla completa (toda la página, para que los formularios sigan viéndose encima)
@@ -574,7 +582,7 @@ export default function PowerBI({ meta }) {
           const n = pag.visuales.filter((x) => x.tipo === 'tarjeta').indexOf(v);
           return <Tarjeta v={v} filas={filas} alto={ah} color={[T.colores[0], T.colores[1], T.colores[3], T.colores[4]][n] || T.colores[0]} />;
         }
-        if (v.tipo === 'tabla') return <TablaPBI v={v} filas={filas} />;
+        if (v.tipo === 'tabla') return <TablaPBI v={v} filas={filas} elegida={sel && sel.vid === v.id ? sel.fila : null} onFila={(r) => tocarFila(v, r)} />;
         if (v.tipo === 'pastel') return <Pastel v={v} filas={filas} ancho={aw} alto={ah} />;
         return <Grafico v={v} filas={filas} sel={sel} onSel={tocar} ancho={aw} alto={ah} />;
       },
