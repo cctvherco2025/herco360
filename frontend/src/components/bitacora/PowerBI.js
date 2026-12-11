@@ -12,7 +12,7 @@ import api from '@/lib/api';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DecomisoDialog } from './DecomisosTab';
 import { TableroNovedades, RegistroSimpleDialog, useEdicion, Tabla, Acciones } from './TablerosExtra';
-import { MESES, fechaCorta, fmtL, nombreSucursal } from './comunes';
+import { MESES, MESES_CORTO, fechaCorta, fmtL, nombreSucursal } from './comunes';
 
 /* ---------------------------- Tema HERCO (marca) ---------------------------- */
 const T = {
@@ -49,8 +49,8 @@ const PAGINAS = [
     restablecer: { x: 805, y: 28, w: 111, h: 90 },
     visuales: [
       { id: 'd1', tipo: 'columnas', x: 9, y: 134, w: 339, h: 236, t: 'Cantidad Decomisos por Area', cat: 'area', m: [cuenta('Cantidad Decomisos')], gradiente: true },
-      { id: 'd2', tipo: 'area', x: 361, y: 134, w: 277, h: 234, t: 'Cantidad Decomisos por Sucursal', cat: 'sucursal', m: [cuenta('Cantidad Decomisos')] },
-      { id: 'd3', tipo: 'barras', x: 648, y: 134, w: 354, h: 236, t: 'Incidente por colaborador', cat: 'colaborador', m: [cuenta('Incidentes')] },
+      { id: 'd3', tipo: 'barras', x: 356, y: 134, w: 300, h: 236, t: 'Incidente por colaborador', cat: 'colaborador', m: [cuenta('Incidentes')] },
+      { id: 'd2', tipo: 'historico', x: 664, y: 134, w: 343, h: 236, t: 'Histórico de Decomisos', m: [cuenta('Decomisos')] },
       { id: 'd4', tipo: 'tarjeta', x: 1013, y: 134, w: 266, h: 115, t: 'Total Costo', m: suma('total', 'Total Costo', 'L'), arriba: true },
       { id: 'd5', tipo: 'tarjeta', x: 1029, y: 251, w: 236, h: 97, t: 'Cantidad de Decomisos', m: cuenta() },
       {
@@ -178,6 +178,56 @@ function agrupar(filas, cat, medidas) {
 }
 
 /* ------------------------------- Visuales ------------------------------- */
+// Histórico del año (como el de Power BI): cuenta por mes con los filtros de la página;
+// el mes elegido se marca y al tocar un punto se cambia de mes.
+function Historico({ v, filas, mes, hoy, onMes, ancho, alto, cargando }) {
+  const anio = mes.slice(0, 4);
+  const ultimo = hoy && hoy.slice(0, 4) === anio ? Number(hoy.slice(5, 7)) : 12;
+  const datos = useMemo(() => {
+    const n = {};
+    filas.forEach((r) => { n[r.mes] = (n[r.mes] || 0) + 1; });
+    return MESES_CORTO.slice(0, ultimo).map((nombre, i) => {
+      const m = `${anio}-${String(i + 1).padStart(2, '0')}`;
+      return { nombre, mes: m, m0: n[m] || 0 };
+    });
+  }, [filas, anio, ultimo]);
+  const h = alto - 40;
+  const etiqueta = { fill: T.texto, fontSize: 13, fontWeight: 800 };
+  const porCol = (ancho - 40) / Math.max(1, datos.length);
+  const tickX = { ...ejeTick, fontSize: Math.max(11, Math.min(14, porCol / 2.6)) };
+  if (cargando && !filas.length) return <Marco v={v}><p className="h-full grid place-items-center text-sm" style={{ color: T.texto3 }}>Cargando…</p></Marco>;
+  return (
+    <Marco v={v}>
+      <AreaChart width={ancho - 2} height={h} data={datos} margin={{ top: 24, right: 16, left: -12, bottom: 4 }}
+        onClick={(e) => { const d = datos.find((x) => x.nombre === e?.activeLabel); if (d) onMes(d.mes); }} data-testid="pbi-historico">
+        <defs>
+          <linearGradient id="pbi-hist-a" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={T.colores[0]} stopOpacity={0.45} />
+            <stop offset="100%" stopColor={T.colores[0]} stopOpacity={0.03} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid vertical={false} stroke={T.rejilla} />
+        <XAxis dataKey="nombre" tick={tickX} axisLine={{ stroke: T.borde }} tickLine={false} interval={0} />
+        <YAxis tick={ejeTick} axisLine={false} tickLine={false} allowDecimals={false} />
+        <Tooltip {...tooltipStyle} formatter={(x) => [fmt(x), 'Decomisos']} />
+        <Area type="monotone" dataKey="m0" name="Decomisos" stroke={T.colores[0]} strokeWidth={2.5} fill="url(#pbi-hist-a)" isAnimationActive={false} cursor="pointer"
+          dot={(p) => {
+            const elegido = p.payload.mes === mes;
+            // El clic va en el punto (con área amplia): el lienzo escalado confunde la posición del ratón de recharts
+            return (
+              <g key={p.index} onClick={(e) => { e.stopPropagation(); onMes(p.payload.mes); }} style={{ cursor: 'pointer' }} data-testid={`pbi-hist-${p.payload.mes}`}>
+                <circle cx={p.cx} cy={p.cy} r={14} fill="transparent" />
+                <circle cx={p.cx} cy={p.cy} r={elegido ? 7 : 4} fill={elegido ? T.colores[1] : '#FFFFFF'} stroke={elegido ? T.colores[1] : T.colores[0]} strokeWidth={2.5} />
+              </g>
+            );
+          }}>
+          <LabelList dataKey="m0" position="top" offset={10} style={etiqueta} formatter={fmt} />
+        </Area>
+      </AreaChart>
+    </Marco>
+  );
+}
+
 const ejeTick = { fill: T.texto2, fontSize: 14, fontWeight: 600, fontFamily: T.fuente };
 const tooltipStyle = {
   contentStyle: { background: '#FFFFFF', border: `1px solid ${T.borde}`, borderRadius: 10, boxShadow: '0 8px 24px rgba(30,57,94,0.15)', color: T.texto, fontFamily: T.fuente, fontSize: 15, padding: '8px 12px' },
@@ -493,6 +543,7 @@ export default function PowerBI({ meta }) {
   const [filtros, setFiltros] = useState({});
   const [sel, setSel] = useState(null);
   const [datos, setDatos] = useState({ filas: [], cargando: true, error: false });
+  const [anioFilas, setAnioFilas] = useState({ filas: [], cargando: false });
   const [eccpMeta, setEccpMeta] = useState(null);
   const [dlg, setDlg] = useState(null); // 'nuevo' | 'lista'
   const [version, setVersion] = useState(0);
@@ -511,6 +562,17 @@ export default function PowerBI({ meta }) {
       .catch(() => vivo && setDatos({ filas: [], cargando: false, error: true }));
     return () => { vivo = false; };
   }, [pag, mes, version]);
+  const anioSel = mes.slice(0, 4);
+  const conHistorico = pag.visuales?.some((v) => v.tipo === 'historico');
+  useEffect(() => {
+    if (!conHistorico) return undefined;
+    let vivo = true;
+    setAnioFilas((d) => ({ ...d, cargando: true }));
+    api.get(`/eccp/datos-anio/${pag.id}`, { params: { mes: `${anioSel}-01` } })
+      .then(({ data }) => vivo && setAnioFilas({ filas: data.filas, cargando: false }))
+      .catch(() => vivo && setAnioFilas({ filas: [], cargando: false }));
+    return () => { vivo = false; };
+  }, [pag, conHistorico, anioSel, version]);
 
   // Filtros de la página (desplegables) y filtro cruzado (barra tocada)
   const filtradas = useMemo(() => datos.filas.filter((r) => Object.entries(filtros).every(([k, v]) => !v || r[k] === v)), [datos.filas, filtros]);
@@ -519,6 +581,9 @@ export default function PowerBI({ meta }) {
     if (sel.fila) return filtradas.filter((r) => r === sel.fila); // renglón de la tabla
     return filtradas.filter((r) => llave(r[sel.campo]) === llave(sel.valor));
   }, [filtradas, sel]);
+  const filasHistorico = useMemo(() => anioFilas.filas.filter((r) => Object.entries(filtros).every(([k, v]) => !v || r[k] === v)
+    && (!sel || sel.fila || !(sel.campo in r) || llave(r[sel.campo]) === llave(sel.valor))), [anioFilas.filas, filtros, sel]);
+  const mesesValidos = useMemo(() => new Set(meses.flatMap(([, ms]) => ms)), [meses]);
   const opcionesDe = (campo) => [...new Set(datos.filas.filter((r) => Object.entries(filtros).every(([k, v]) => k === campo || !v || r[k] === v)).map((r) => r[campo]))].filter((x) => x != null && x !== '').sort();
   const tocar = (v, valor) => setSel((s) => (valor == null || (s && s.vid === v.id && s.valor === valor) ? null : { vid: v.id, campo: v.cat, valor }));
   const tocarFila = (v, r) => setSel((s) => (s && s.vid === v.id && s.fila === r ? null : { vid: v.id, fila: r }));
@@ -591,6 +656,10 @@ export default function PowerBI({ meta }) {
         }
         if (v.tipo === 'tabla') return <TablaPBI v={v} filas={filas} elegida={sel && sel.vid === v.id ? sel.fila : null} onFila={(r) => tocarFila(v, r)} />;
         if (v.tipo === 'pastel') return <Pastel v={v} filas={filas} ancho={aw} alto={ah} />;
+        if (v.tipo === 'historico') {
+          return <Historico v={v} filas={filasHistorico} mes={mes} hoy={meta?.hoy} cargando={anioFilas.cargando} ancho={aw} alto={ah}
+            onMes={(m) => mesesValidos.has(m) && setMes(m)} />;
+        }
         return <Grafico v={v} filas={filas} sel={sel} onSel={tocar} ancho={aw} alto={ah} />;
       },
     })),

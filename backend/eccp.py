@@ -830,3 +830,20 @@ async def datos_reporte(reporte: str, mes: str, sucursal: str = None, user=Depen
     else:
         raise HTTPException(status_code=404, detail='Reporte no encontrado')
     return {'filas': filas}
+
+
+@router.get('/datos-anio/decomisos')
+async def datos_anio_decomisos(mes: str, sucursal: str = None, user=Depends(require_reports_access)):
+    """Histórico de decomisos: un renglón ligero por producto en los 12 meses del año de `mes`,
+    con los mismos campos que filtran el tablero (para que el histórico responda a los filtros)."""
+    _mes(mes)
+    f = {**_base(user, sucursal), 'mes': {'$in': _meses_del_anio(mes)}}
+    nom = lambda s: NOMBRE_SUCURSAL.get(s, s)
+    filas = []
+    async for d in db.decomisos.find(f, {'_id': 0, 'mes': 1, 'sucursal': 1, 'area': 1, 'cajero_nombre': 1, 'tipo': 1,
+                                         'productos.total': 1}):
+        for p in d.get('productos') or []:
+            filas.append({'mes': d['mes'], 'sucursal': nom(d['sucursal']), 'area': d.get('area') or 'Ninguna',
+                          'colaborador': d.get('cajero_nombre') or 'Sin cajero', 'tipo': d['tipo'],
+                          'mayor': 'Mayor a L 100' if p['total'] > 100 else 'Hasta L 100'})
+    return {'filas': filas}
