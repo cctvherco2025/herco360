@@ -63,6 +63,7 @@ TIPO_DEC = {
     'mal etiquetado': 'Mal etiquetado', 'mal facturado': 'Mal facturado', 'sobrefacturacion': 'Sobrefacturación',
     'doble ticket en entrega': 'Doble ticket en entrega', 'mal entregado': 'Mal entregado',
     'producto en basura': 'Producto en basura', 'iba en la basura': 'Producto en basura',
+    'decomiso de ticket': 'Doble ticket en entrega',
 }
 TIPO_SOP = {
     'mantenimiento correctivo': 'Mantenimiento correctivo', 'mantenimiento preventivo': 'Mantenimiento preventivo',
@@ -228,11 +229,16 @@ def importar(wb):
 
     # Caritas (días repetidos de una tienda se suman)
     dias = defaultdict(lambda: [0, 0])
+    vistos = set()
     for r in filas(wb, 'Caritas'):
         f, s = fecha(r[0]), sucursal(r[4])
         if not (f and s) or r[1] in (None, '') or r[2] in (None, ''):
             descartadas['caritas (día sin conteo)'] += 1
             continue
+        if (s, f, r[1], r[2]) in vistos:  # misma fila copiada dos veces: no se suma
+            avisos['caritas: fila repetida (no se suma)'] += 1
+            continue
+        vistos.add((s, f, r[1], r[2]))
         dias[(s, f)][0] += int(numero(r[1]))
         dias[(s, f)][1] += int(numero(r[2]))
     for (s, f), (fel, tri) in sorted(dias.items()):

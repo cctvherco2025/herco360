@@ -48,11 +48,11 @@ const PAGINAS = [
     ],
     restablecer: { x: 805, y: 28, w: 111, h: 90 },
     visuales: [
-      { id: 'd1', tipo: 'columnas', x: 9, y: 134, w: 339, h: 236, t: 'Cantidad Decomisos por Area', cat: 'area', m: [suma('cantidad', 'Cantidad Decomisos')], gradiente: true },
+      { id: 'd1', tipo: 'columnas', x: 9, y: 134, w: 339, h: 236, t: 'Cantidad Decomisos por Area', cat: 'area', m: [cuenta('Cantidad Decomisos')], gradiente: true },
       { id: 'd2', tipo: 'area', x: 361, y: 134, w: 277, h: 234, t: 'Cantidad Decomisos por Sucursal', cat: 'sucursal', m: [cuenta('Cantidad Decomisos')] },
       { id: 'd3', tipo: 'barras', x: 648, y: 134, w: 354, h: 236, t: 'Incidente por colaborador', cat: 'colaborador', m: [cuenta('Incidentes')] },
       { id: 'd4', tipo: 'tarjeta', x: 1013, y: 134, w: 266, h: 115, t: 'Total Costo', m: suma('total', 'Total Costo', 'L'), arriba: true },
-      { id: 'd5', tipo: 'tarjeta', x: 1029, y: 251, w: 236, h: 97, t: 'Suma de Cantidad Decomisos', m: suma('cantidad') },
+      { id: 'd5', tipo: 'tarjeta', x: 1029, y: 251, w: 236, h: 97, t: 'Cantidad de Decomisos', m: cuenta() },
       {
         id: 'd6', tipo: 'tabla', x: 0, y: 380, w: 1258, h: 319,
         cols: [['dia', 'Día', 'dia'], ['sucursal', 'Sucursal'], ['area', 'Area'], ['colaborador', 'Nombre'], ['factura', '# FACTURA'],
@@ -162,11 +162,18 @@ const PAGINAS = [
 /* ------------------------------- Agrupación ------------------------------- */
 const medir = (filas, m) => (m.fn === 'count' ? filas.length : filas.reduce((s, r) => s + (Number(r[m.campo]) || 0), 0));
 
+// «CLIENTE», «Cliente» y «Cliente » cuentan como el mismo nombre (igual que Power BI)
+const llave = (v) => (typeof v === 'string' ? v.trim().toUpperCase() : v ?? 'Sin dato');
+
 function agrupar(filas, cat, medidas) {
   const g = new Map();
-  filas.forEach((r) => { const k = r[cat] ?? 'Sin dato'; if (!g.has(k)) g.set(k, []); g.get(k).push(r); });
-  return [...g.entries()]
-    .map(([nombre, rs]) => Object.fromEntries([['nombre', nombre], ...medidas.map((m, i) => [`m${i}`, medir(rs, m)])]))
+  filas.forEach((r) => {
+    const k = llave(r[cat]);
+    if (!g.has(k)) g.set(k, { nombre: typeof r[cat] === 'string' ? r[cat].trim() : (r[cat] ?? 'Sin dato'), rs: [] });
+    g.get(k).rs.push(r);
+  });
+  return [...g.values()]
+    .map(({ nombre, rs }) => Object.fromEntries([['nombre', nombre], ...medidas.map((m, i) => [`m${i}`, medir(rs, m)])]))
     .sort((a, b) => b.m0 - a.m0);
 }
 
@@ -510,7 +517,7 @@ export default function PowerBI({ meta }) {
   const filasDe = useCallback((v) => {
     if (!sel || sel.vid === v.id) return filtradas;
     if (sel.fila) return filtradas.filter((r) => r === sel.fila); // renglón de la tabla
-    return filtradas.filter((r) => r[sel.campo] === sel.valor);
+    return filtradas.filter((r) => llave(r[sel.campo]) === llave(sel.valor));
   }, [filtradas, sel]);
   const opcionesDe = (campo) => [...new Set(datos.filas.filter((r) => Object.entries(filtros).every(([k, v]) => k === campo || !v || r[k] === v)).map((r) => r[campo]))].filter((x) => x != null && x !== '').sort();
   const tocar = (v, valor) => setSel((s) => (valor == null || (s && s.vid === v.id && s.valor === valor) ? null : { vid: v.id, campo: v.cat, valor }));
