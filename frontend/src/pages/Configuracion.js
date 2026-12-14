@@ -13,6 +13,8 @@ import { Switch } from '@/components/ui/switch';
 import { setTimeFormat } from '@/lib/time';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { pushSupported, getPushState, enablePush, disablePush, sendTestPush } from '@/lib/push';
+import { esSuperAdmin } from '@/lib/constants';
+import { useTemporada, recargarTemporada } from '@/components/Navidad';
 
 function isIosNonStandalone() {
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
@@ -279,6 +281,7 @@ export default function Configuracion() {
               </button>
             </div>
           </motion.div>
+          {esSuperAdmin(user) && <TemporadaCard />}
         </TabsContent>
 
         <TabsContent value="notificaciones">
@@ -286,5 +289,37 @@ export default function Configuracion() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+// Decoración navideña (solo el super admin): nieve, saludo y trineo en la pantalla de arranque para
+// todos, del 1 de diciembre al 6 de enero. Apagarla aquí la quita a todos.
+function TemporadaCard() {
+  const t = useTemporada();
+  const [guardando, setGuardando] = useState(false);
+  const cambiar = async (v) => {
+    setGuardando(true);
+    try {
+      await api.put('/temporada', { navidad: v });
+      await recargarTemporada();
+      toast.success(v ? 'Decoración navideña encendida' : 'Decoración navideña apagada');
+    } catch (e) { toast.error(e?.response?.data?.detail || 'No se pudo guardar'); }
+    finally { setGuardando(false); }
+  };
+  return (
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.1 }}
+      className="mt-4 rounded-[18px] bg-card border shadow-card p-6" data-testid="config-temporada-card">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className="font-heading font-semibold flex items-center gap-2 mb-1"><span aria-hidden="true">🎄</span> Decoración navideña</h3>
+          <p className="text-xs text-muted-foreground max-w-md">
+            Nieve y saludo de temporada en el inicio de sesión y en Inicio, y un trineo en la pantalla de arranque, para todos.
+            Sale sola del {t?.ventana || '1 de diciembre al 6 de enero'}.
+          </p>
+          {t && t.navidad_encendida && !t.en_fechas && <p className="mt-2 text-xs text-muted-foreground">Encendida: se verá cuando llegue la temporada.</p>}
+        </div>
+        <Switch checked={!!t?.navidad_encendida} disabled={!t || guardando} onCheckedChange={cambiar} data-testid="temporada-switch" aria-label="Decoración navideña" />
+      </div>
+    </motion.div>
   );
 }

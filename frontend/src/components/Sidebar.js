@@ -14,6 +14,7 @@ import {
   esSuperAdmin, puede,
 } from '@/lib/constants';
 import { Logo, AppWordmark } from '@/components/Logo';
+import { Arbolito, Gorrito, useNavidad } from '@/components/Navidad';
 import { NovedadPunto } from '@/components/Novedad';
 import { useVistos, NOVEDADES, abrirNovedad } from '@/lib/novedades';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -281,11 +282,13 @@ function SidebarContent({ onNavigate }) {
     if (idx >= 0 && !puede(user, modulo)) navItems.splice(idx, 1);
   }
 
+  const navidad = useNavidad();
   return (
     <div className="flex h-full flex-col">
-      <div className="px-5 pt-5 pb-3">
+      <div className="relative px-5 pt-5 pb-3">
         <Logo size="md" />
         <AppWordmark className="mt-2.5" />
+        {navidad && <Arbolito className="absolute right-12 top-[22px] h-[52px] w-[40px] lg:right-6" />}
       </div>
 
       <button
@@ -313,10 +316,13 @@ function SidebarContent({ onNavigate }) {
 
       <div className="border-t p-3">
         <div className="flex items-center gap-3 rounded-xl p-2">
-          <Avatar className="h-9 w-9 border">
-            <AvatarImage src={user?.avatar_url} alt={user?.name} />
-            <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
-          </Avatar>
+          <span className="relative shrink-0">
+            {navidad && <Gorrito className="-left-[2px] -top-[14px] h-[26px] w-[40px]" />}
+            <Avatar className="h-9 w-9 border">
+              <AvatarImage src={user?.avatar_url} alt={user?.name} />
+              <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
+            </Avatar>
+          </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-foreground">{user?.name}</p>
             <p className="truncate text-xs text-[#00a5df] capitalize">{esSuperAdmin(user) ? 'Super admin' : user?.role === 'admin' ? 'Administrador' : user?.position || 'Usuario'}</p>

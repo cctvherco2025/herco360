@@ -18,6 +18,7 @@ import { ESTADO_TAREA, estadoVisible } from '@/components/promociones/PromoRevis
 import { PlazoChip } from '@/lib/promoPlazos';
 import { PrioridadTarea, FechaLimite } from '@/pages/Tareas';
 import { cuandoVence } from '@/lib/formularios';
+import { Arbolito, Nieve, SaludoNavidad, useNavidad } from '@/components/Navidad';
 
 // Promociones del mes en Inicio: al coordinador de tienda, lo que falta por
 // contestar y lo que ya contestó; al jefe y al gerente de tienda (revisan),
@@ -313,6 +314,7 @@ function vencimientosDe(forms, promos) {
 }
 
 export default function Dashboard() {
+  const navidad = useNavidad();
   const { user } = useAuth();
   const { isDark } = useTheme();
   const navigate = useNavigate();
@@ -412,12 +414,15 @@ export default function Dashboard() {
   return (
     <div className="max-w-[1320px] mx-auto pt-2 space-y-6">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-        className="flex flex-wrap items-end justify-between gap-x-4 gap-y-5">
+        className="relative isolate flex flex-wrap items-end justify-between gap-x-4 gap-y-5">
+        {navidad && <Nieve copos={16} />}
+        <div className="flex min-w-0 items-start gap-4">
         <div className="min-w-0">
           <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{DIAS[ahoraD.getDay()]} {ahoraD.getDate()} de {MESES[ahoraD.getMonth()]}</p>
           <h1 className="font-heading text-3xl sm:text-4xl font-semibold text-foreground">
             {greetingEs()}, {user?.name?.split(' ')[0]} <span className="inline-block">👋</span>
           </h1>
+          {navidad && <SaludoNavidad className="mt-2.5" />}
           {conAgenda && destacada && (
             <div className="mt-4 flex max-w-full items-center gap-2 rounded-[14px] border bg-card py-2.5 pl-2.5 pr-2.5 shadow-card w-fit">
             <button type="button" onClick={() => openEvent(destacada)} data-testid="inicio-proxima"
@@ -441,6 +446,8 @@ export default function Dashboard() {
             )}
             </div>
           )}
+        </div>
+        {navidad && <Arbolito className="mt-3 h-[84px] w-[64px] shrink-0 sm:h-[100px] sm:w-[76px]" />}
         </div>
         {conAgenda && (
           <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">

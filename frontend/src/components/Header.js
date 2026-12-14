@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Bell, Moon, Sun, Menu, Check, ChevronDown, Settings, LogOut, CalendarDays, User as UserIcon, X } from 'lucide-react';
 import api from '@/lib/api';
+import { Gorrito, Nieve, useNavidad } from '@/components/Navidad';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { timeAgoEs } from '@/lib/time';
@@ -13,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Button } from '@/components/ui/button';
 
 export default function Header({ onMenuClick }) {
+  const navidad = useNavidad();
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -54,7 +56,8 @@ export default function Header({ onMenuClick }) {
 
   return (
     <header className="sticky top-0 z-30 px-4 sm:px-6 pt-4 pb-2 bg-background/60 backdrop-blur-xl">
-      <div className="glass rounded-[18px] border shadow-card px-3 sm:px-4 py-2.5 flex items-center gap-2">
+      <div className="relative isolate glass rounded-[18px] border shadow-card px-3 sm:px-4 py-2.5 flex items-center gap-2">
+        {navidad && <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[18px]"><Nieve copos={14} /></div>}
         <button onClick={onMenuClick} className="lg:hidden p-2 rounded-lg hover:bg-muted text-muted-foreground" data-testid="header-menu-button">
           <Menu className="h-5 w-5" />
         </button>
@@ -170,7 +173,10 @@ export default function Header({ onMenuClick }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button data-testid="topbar-avatar-menu" className="flex items-center gap-2 rounded-xl hover:bg-muted py-1 pl-1 pr-2 transition-colors">
-              <Avatar className="h-8 w-8 border"><AvatarImage src={user?.avatar_url} /><AvatarFallback>{user?.name?.[0]}</AvatarFallback></Avatar>
+              <span className="relative shrink-0">
+                {navidad && <Gorrito />}
+                <Avatar className="h-8 w-8 border"><AvatarImage src={user?.avatar_url} /><AvatarFallback>{user?.name?.[0]}</AvatarFallback></Avatar>
+              </span>
               <span className="hidden sm:block text-sm font-medium text-foreground max-w-[120px] truncate">{user?.name}</span>
               <ChevronDown className="hidden sm:block h-4 w-4 text-muted-foreground" />
             </button>

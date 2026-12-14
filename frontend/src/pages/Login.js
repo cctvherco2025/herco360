@@ -8,10 +8,12 @@ import { Logo, AppWordmark, APP_NAME, APP_FULL_NAME, APP_TAGLINE } from '@/compo
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Nieve, SaludoNavidad, useNavidad } from '@/components/Navidad';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const navidad = useNavidad();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -38,9 +40,10 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen w-full grid lg:grid-cols-2 auth-bg">
+    <div className="relative isolate min-h-screen w-full grid lg:grid-cols-2 auth-bg">
+      {navidad && <Nieve copos={36} />}
       {/* Brand panel */}
-      <div className="hidden lg:flex flex-col justify-between p-12 relative overflow-hidden">
+      <div className="hidden lg:flex flex-col justify-between p-12 relative z-10 overflow-hidden">
         <Logo size="lg" />
         <div className="max-w-md">
           <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
@@ -51,6 +54,7 @@ export default function Login() {
           <p className="mt-5 text-[#5b667a] text-lg">
             {APP_TAGLINE}: formularios y auditorías, activos y mantenimiento, tareas y agenda para todo el equipo.
           </p>
+          {navidad && <SaludoNavidad className="mt-6" />}
           <div className="mt-8 flex flex-wrap gap-3">
             {['Formularios y auditorías', 'Activos y mantenimiento', 'Tareas y agenda'].map((t) => (
               <span key={t} className="rounded-full bg-white/70 backdrop-blur px-4 py-2 text-sm font-medium text-[#1e395e] shadow-card border border-white/60">{t}</span>
@@ -61,10 +65,11 @@ export default function Login() {
       </div>
 
       {/* Form panel */}
-      <div className="flex items-center justify-center p-6 sm:p-10">
+      <div className="relative z-10 flex items-center justify-center p-6 sm:p-10">
         <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}
           className="w-full max-w-md glass rounded-[24px] border border-white/60 dark:border-white/10 shadow-float p-8">
-          <div className="lg:hidden mb-6 flex flex-col items-center gap-2.5"><Logo size="md" /><AppWordmark className="text-center" /></div>
+          <div className="lg:hidden mb-6 flex flex-col items-center gap-2.5"><Logo size="md" /><AppWordmark className="text-center" />
+            {navidad && <SaludoNavidad className="mt-1" />}</div>
           <h2 className="font-heading text-2xl font-semibold text-foreground">Iniciar sesión</h2>
           <p className="text-sm text-muted-foreground mt-1">Accede a tu espacio de trabajo en <span className="whitespace-nowrap">{APP_NAME}</span></p>
 
