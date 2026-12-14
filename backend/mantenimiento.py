@@ -184,6 +184,12 @@ def _responsable_actual(plan):
         or motor.responsable_de_ciclo(plan.get('responsables'), 10 ** 6)
 
 
+def _ve_todos(user) -> bool:
+    """Pestaña "Todos": los admins (acceso total fijo) y quien tenga en su
+    perfil "Ver los mantenimientos de todos" (de su departamento)."""
+    return user.get('role') == 'admin' or acceso.tiene(user, 'mis_mant.todos')
+
+
 # ── Acceso (menú) ────────────────────────────────────────────────
 @router.get('/acceso')
 async def acceso_menu(user=Depends(get_current_user)):  # no `acceso`: taparía al módulo acceso
@@ -198,7 +204,7 @@ async def acceso_menu(user=Depends(get_current_user)):  # no `acceso`: taparía 
     return {'planificar': planificar and puede_modulo(user, 'planes'),
             'checklists': planificar and puede_modulo(user, 'checklists'),
             'ver_planes': (planificar or bool(es_parte)) and puede_modulo(user, 'planes'),
-            'ver_todas': user.get('role') == 'admin',
+            'ver_todas': _ve_todos(user),
             'mis_tareas': bool(planificar or es_parte or tiene_tareas) and mis, 'pendientes': pendientes if mis else 0}
 
 
@@ -912,12 +918,13 @@ async def mis_tareas(user=Depends(require_modulo('mis_mant'))):
 
 @router.get('/todas-tareas')
 async def todas_tareas(responsable_id: Optional[str] = None, sucursal: Optional[str] = None, user=Depends(require_modulo('mis_mant'))):
-    """Para los admins: TODAS las tareas de mantenimiento generadas en su
-    departamento (el super admin, de todos), en cualquier estado y sin límite
-    de fechas: vencidas, por hacer, programadas, hechas, incompletas y
-    canceladas. Filtros por responsable y sucursal."""
-    if user.get('role') != 'admin':
-        raise HTTPException(status_code=403, detail='Solo los administradores ven todos los mantenimientos')
+    """Para los admins y quien tenga "Ver los mantenimientos de todos": TODAS
+    las tareas de mantenimiento generadas en su departamento (el super admin,
+    de todos), en cualquier estado y sin límite de fechas: vencidas, por hacer,
+    programadas, hechas, incompletas y canceladas. Filtros por responsable y
+    sucursal."""
+    if not _ve_todos(user):
+        raise HTTPException(status_code=403, detail='No tienes permiso para ver todos los mantenimientos')
     q = {}
     if not es_super_admin(user):
         cats = [c['id'] for c in await routes_activos._categorias(user)]
@@ -955,6 +962,9 @@ async def todas_tareas(responsable_id: Optional[str] = None, sucursal: Optional[
 async def _tarea_visible(user, t):
     if user['id'] in (t.get('responsable_id'), t.get('completada_por')) or user['id'] in supervisores(t):
         return True
+    if _ve_todos(user) and (es_super_admin(user) or t.get('activo_categoria_id') in
+                            {c['id'] for c in await routes_activos._categorias(user)}):
+        return True  # solo ver: gestionar sigue siendo de quien maneja la planificación
     plan = await db.mant_planes.find_one({'id': t['plan_id']}, {'_id': 0})
     return bool(plan) and await _puede_gestionar_plan(user, plan)
 

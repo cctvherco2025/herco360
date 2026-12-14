@@ -82,7 +82,8 @@ MODULOS = [
         ('activos.administrar', 'Administrar todos los activos y categorías', 'admin')]),
     ('activos', 'checklists', 'Checklists', False, []),
     ('activos', 'planes', 'Planificaciones', False, []),
-    ('activos', 'mis_mant', 'Mis mantenimientos', False, []),
+    ('activos', 'mis_mant', 'Mis mantenimientos', False, [
+        ('mis_mant.todos', 'Ver los mantenimientos de todos en su departamento', 'ver')]),
     ('activos', 'inventario', 'Inventarios Autoservicio', True, []),
 ]
 MODULO_DE = {p: m for _, m, _, _, ps in MODULOS for p, _, _ in ps}  # permiso de adentro -> su módulo

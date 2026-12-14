@@ -5,7 +5,7 @@ import { CalendarClock, AlertTriangle, CheckCircle2, ListTodo, CircleSlash, XCir
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { NativeSelect } from '@/components/recorridos/RecorridoWizard';
-import { TareaFila } from '@/components/mantenimiento/comunes';
+import { TareaFila, useMantAcceso } from '@/components/mantenimiento/comunes';
 import { ActivosEncabezado } from '@/components/activos/ActivosTabs';
 import Tour, { useTour, BotonTour, BotonRecorrido } from '@/components/Tour';
 import { useRecorridoPrimeraVez } from '@/lib/recorridoActivos';
@@ -16,7 +16,7 @@ const SECCIONES = [
   { key: 'proximas', label: 'Próximos 7 días (puedes adelantarlos)', icon: CalendarClock, color: 'text-muted-foreground', vacio: null },
   { key: 'historial', label: 'Hechos recientemente', icon: CheckCircle2, color: 'text-[#16a34a]', vacio: null },
 ];
-// "Todos" (admins): todas las tareas del departamento, en cualquier estado y sin límite de fechas
+// "Todos" (admins y quien tenga el permiso): todas las tareas del departamento, en cualquier estado y sin límite de fechas
 const SECCIONES_TODOS = [
   { key: 'vencidas', label: 'Vencidas', icon: AlertTriangle, color: 'text-[#dc2626]' },
   { key: 'pendientes', label: 'Por hacer', icon: ListTodo, color: 'text-[#00a5df]' },
@@ -33,7 +33,9 @@ const SECCIONES_TODOS = [
 export default function MisMantenimientos() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const esAdmin = user?.role === 'admin';
+  const acceso = useMantAcceso();
+  // "Todos": admins y quien tenga "Ver los mantenimientos de todos" en su perfil
+  const esAdmin = user?.role === 'admin' || !!acceso?.ver_todas;
   const [vista, setVista] = useState('mias'); // mias | todos
   const [filtro, setFiltro] = useState({ responsable_id: '', sucursal: '' });
   const [estadoVer, setEstadoVer] = useState(''); // "Todos": una sola sección o todas
