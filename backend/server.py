@@ -30,7 +30,11 @@ import push
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-app = FastAPI(title='HERCO OPS API')
+# El mapa de la API (/docs, /redoc, /openapi.json) no se publica: le muestra a
+# cualquiera todas las rutas. Para verlo en la copia local: MOSTRAR_DOCS=1.
+_docs = os.environ.get('MOSTRAR_DOCS', '').strip() == '1'
+app = FastAPI(title='HERCO OPS API', docs_url='/docs' if _docs else None,
+              redoc_url='/redoc' if _docs else None, openapi_url='/openapi.json' if _docs else None)
 
 api_router = APIRouter(prefix='/api')
 

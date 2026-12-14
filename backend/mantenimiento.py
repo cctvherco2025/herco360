@@ -994,7 +994,7 @@ async def _subir(tid, f: UploadFile):
         return None
     if len(content) > MAX_FOTO:
         raise HTTPException(status_code=400, detail=f'Una foto supera el máximo de {MAX_FOTO // (1024 * 1024)} MB')
-    ctype = f.content_type or 'image/jpeg'
+    ctype = storage.tipo_foto(f.content_type)
     pid = new_id()
     ext = 'png' if 'png' in ctype else ('webp' if 'webp' in ctype else 'jpg')
     path = f'{storage.APP_NAME}/mantenimiento/{tid}/{pid}.{ext}'

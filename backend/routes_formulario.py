@@ -223,7 +223,7 @@ async def create_audit(
         if len(content) > MAX_PHOTO_SIZE:
             raise HTTPException(status_code=400,
                                 detail=f'Una foto supera el máximo de {MAX_PHOTO_SIZE // (1024 * 1024)} MB')
-        ctype = f.content_type or 'image/jpeg'
+        ctype = storage.tipo_foto(f.content_type)
         photo_id = new_id()
         ext = 'png' if 'png' in ctype else ('webp' if 'webp' in ctype else 'jpg')
         path = f'{storage.APP_NAME}/formulario/{audit_id}/{photo_id}.{ext}'

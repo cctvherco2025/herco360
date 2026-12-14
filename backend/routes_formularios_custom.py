@@ -853,7 +853,7 @@ async def subir_foto_borrador(form_id: str, owner: str = Form(...), foto: Upload
     b = await db.custom_form_borradores.find_one({'form_id': form_id, 'user_id': user['id']}, {'_id': 0, 'fotos': 1})
     if b and len(b.get('fotos') or []) >= MAX_FOTOS_BORRADOR:
         raise HTTPException(status_code=400, detail='El borrador ya tiene demasiadas fotos')
-    ctype = foto.content_type or 'image/jpeg'
+    ctype = storage.tipo_foto(foto.content_type)
     photo_id = new_id()
     ext = 'png' if 'png' in ctype else ('webp' if 'webp' in ctype else 'jpg')
     path = f'{storage.APP_NAME}/formularios-custom/{form_id}/borradores/{user["id"]}/{photo_id}.{ext}'
@@ -1040,7 +1040,7 @@ async def _guardar_respuesta(form, form_id, user, photos, photo_owner, clean_ent
         if len(content) > MAX_PHOTO_SIZE:
             raise HTTPException(status_code=400,
                                 detail=f'Una foto supera el máximo de {MAX_PHOTO_SIZE // (1024 * 1024)} MB')
-        ctype = f.content_type or 'image/jpeg'
+        ctype = storage.tipo_foto(f.content_type)
         photo_id = new_id()
         ext = 'png' if 'png' in ctype else ('webp' if 'webp' in ctype else 'jpg')
         path = f'{storage.APP_NAME}/formularios-custom/{form_id}/{resp_id}/{photo_id}.{ext}'

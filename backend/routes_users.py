@@ -256,8 +256,8 @@ async def update_user(user_id: str, data: AdminUserUpdate, admin=Depends(require
                                    or updates.get('status', 'approved') != 'approved'):
         raise HTTPException(status_code=400, detail='No puedes quitarte el rol de administrador ni desactivar tu cuenta')
     if 'password' in payload:
-        if len(payload['password']) < 4:
-            raise HTTPException(status_code=400, detail='La contraseña debe tener al menos 4 caracteres')
+        if len(payload['password']) < 8:
+            raise HTTPException(status_code=400, detail='La contraseña debe tener al menos 8 caracteres')
         updates['password_hash'] = hash_password(payload['password'])
     # cargo, área y tienda según el departamento (el actual o el nuevo)
     depto = payload.get('departamento') or departamento_de(target)

@@ -747,9 +747,7 @@ async def subir_imagen(fid: str, archivo: UploadFile = File(...), user=Depends(g
     f = await _form(fid)
     _exigir(user, f, 'editar')
     contenido = await archivo.read()
-    ctype = archivo.content_type or ''
-    if not ctype.startswith('image/'):
-        raise HTTPException(status_code=400, detail='Sube una imagen (JPG, PNG o WEBP)')
+    ctype = storage.tipo_foto(archivo.content_type, 'Sube una imagen (JPG, PNG o WEBP)')
     if len(contenido) > MAX_FOTO:
         raise HTTPException(status_code=400, detail='La imagen supera 8 MB')
     iid = new_id()

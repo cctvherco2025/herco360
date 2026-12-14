@@ -164,7 +164,7 @@ export default function Configuracion() {
   const [pw, setPw] = useState({ actual: '', nueva: '', confirmar: '' });
   const [cambiandoPw, setCambiandoPw] = useState(false);
   const cambiarPassword = async () => {
-    if (pw.nueva.length < 4) { toast.error('La contraseña nueva debe tener al menos 4 caracteres'); return; }
+    if (pw.nueva.length < 8) { toast.error('La contraseña nueva debe tener al menos 8 caracteres'); return; }
     if (pw.nueva !== pw.confirmar) { toast.error('Las contraseñas nuevas no coinciden'); return; }
     setCambiandoPw(true);
     try {
@@ -234,7 +234,7 @@ export default function Configuracion() {
               <div className="space-y-1.5"><Label>Contraseña actual</Label>
                 <Input type="password" autoComplete="current-password" value={pw.actual} onChange={(e) => setPw({ ...pw, actual: e.target.value })} className="h-11" data-testid="config-pw-actual" /></div>
               <div className="space-y-1.5"><Label>Nueva</Label>
-                <Input type="password" autoComplete="new-password" value={pw.nueva} onChange={(e) => setPw({ ...pw, nueva: e.target.value })} placeholder="Mínimo 4 caracteres" className="h-11" data-testid="config-pw-nueva" /></div>
+                <Input type="password" autoComplete="new-password" value={pw.nueva} onChange={(e) => setPw({ ...pw, nueva: e.target.value })} placeholder="Mínimo 8 caracteres" className="h-11" data-testid="config-pw-nueva" /></div>
               <div className="space-y-1.5"><Label>Confirmar nueva</Label>
                 <Input type="password" autoComplete="new-password" value={pw.confirmar} onChange={(e) => setPw({ ...pw, confirmar: e.target.value })} className="h-11" data-testid="config-pw-confirmar" /></div>
             </div>
@@ -291,6 +291,7 @@ export default function Configuracion() {
     </div>
   );
 }
+
 
 // Decoración navideña (solo el super admin): nieve, saludo y trineo en la pantalla de arranque para
 // todos, del 1 de diciembre al 6 de enero. Apagarla aquí la quita a todos.

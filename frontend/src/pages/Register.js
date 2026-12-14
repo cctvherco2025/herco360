@@ -35,6 +35,7 @@ export default function Register() {
     if (!form.cargo_id) { toast.error('Selecciona un cargo'); return; }
     if (!form.area_id) { toast.error('Selecciona un área'); return; }
     if (enTienda && !form.sucursal) { toast.error('Selecciona tu tienda'); return; }
+    if ((form.password || '').length < 8) { toast.error('La contraseña debe tener al menos 8 caracteres'); return; }
     setLoading(true);
     try {
       const data = await register({ ...form, sucursal: enTienda ? form.sucursal : '' });
@@ -153,7 +154,7 @@ export default function Register() {
               <Label htmlFor="password">Contraseña</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input id="password" data-testid="register-password-input" type={show ? 'text' : 'password'} required value={form.password} onChange={set('password')} placeholder="Mínimo 4 caracteres" className="pl-10 pr-10 h-11" />
+                <Input id="password" data-testid="register-password-input" type={show ? 'text' : 'password'} required value={form.password} onChange={set('password')} placeholder="Mínimo 8 caracteres" className="pl-10 pr-10 h-11" />
                 <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                   {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>

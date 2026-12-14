@@ -11,7 +11,7 @@ SUCURSALES = ['H1', 'H2', 'H4', 'H5', 'H6']
 class RegisterInput(BaseModel):
     name: str
     email: EmailStr
-    password: str = Field(min_length=4)
+    password: str = Field(min_length=8)
     position: Optional[str] = 'Colaborador'
     area: Optional[str] = ''
     sucursal: Optional[str] = ''
@@ -27,7 +27,7 @@ class LoginInput(BaseModel):
 
 class ChangePasswordInput(BaseModel):
     current_password: str
-    new_password: str = Field(min_length=4)
+    new_password: str = Field(min_length=8)
 
 
 # ---- Users ----
@@ -53,7 +53,7 @@ class ModuleAccessUpdate(BaseModel):
 class AdminUserCreate(BaseModel):
     name: str
     email: EmailStr
-    password: str = Field(min_length=4)
+    password: str = Field(min_length=8)
     position: Optional[str] = 'Colaborador'
     area: Optional[str] = ''
     sucursal: Optional[str] = ''

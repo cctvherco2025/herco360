@@ -286,7 +286,7 @@ async def _subir_foto(activo_id, f: UploadFile):
         return None
     if len(content) > MAX_PHOTO_SIZE:
         raise HTTPException(status_code=400, detail=f'La foto supera el máximo de {MAX_PHOTO_SIZE // (1024 * 1024)} MB')
-    ctype = f.content_type or 'image/jpeg'
+    ctype = storage.tipo_foto(f.content_type)
     if not ctype.startswith('image/'):
         raise HTTPException(status_code=400, detail='El archivo debe ser una imagen')
     photo_id = new_id()
@@ -898,7 +898,6 @@ async def delete_activo(activo_id: str, user=Depends(require_modulo('activos')))
 # supervisor de una planificación del equipo). Editar o borrar: quien la
 # anotó, quien edita el equipo o el super admin. Lo borrado queda en activos_log.
 MAX_ARCHIVOS_BIT = 6
-TIPOS_ARCHIVO_BIT = ('image/', 'application/pdf')
 
 
 async def _puede_anotar(row, user):
@@ -933,9 +932,9 @@ async def _subir_archivo_bit(activo_id, f: UploadFile):
         return None
     if len(content) > MAX_PHOTO_SIZE:
         raise HTTPException(status_code=400, detail=f'{f.filename or "El archivo"} supera el máximo de {MAX_PHOTO_SIZE // (1024 * 1024)} MB')
-    ctype = f.content_type or 'application/octet-stream'
-    if not ctype.startswith(TIPOS_ARCHIVO_BIT):
-        raise HTTPException(status_code=400, detail='Solo fotos o PDF (por ejemplo, la factura)')
+    ctype = (f.content_type or '').split(';')[0].strip().lower()
+    if ctype != 'application/pdf':
+        ctype = storage.tipo_foto(ctype, 'Solo fotos o PDF (por ejemplo, la factura)')
     fid = new_id()
     ext = 'pdf' if ctype == 'application/pdf' else ('png' if 'png' in ctype else ('webp' if 'webp' in ctype else 'jpg'))
     path = f'{storage.APP_NAME}/activos/{activo_id}/bitacora/{fid}.{ext}'

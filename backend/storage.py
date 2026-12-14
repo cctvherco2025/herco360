@@ -180,13 +180,18 @@ class Objeto:
 
     def respuesta(self, media_type=None, headers=None):
         from starlette.responses import Response, StreamingResponse
-        h = {"Cache-Control": "private, max-age=3600", **(headers or {})}
+        tipo = media_type or self.ctype
+        h = {"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", **(headers or {})}
+        # Lo que no es foto ni PDF (o un SVG, que puede llevar código) se baja
+        # como archivo: el navegador nunca lo abre como página.
+        if not seguro_en_linea(tipo) and not any(k.lower() == "content-disposition" for k in h):
+            h["Content-Disposition"] = "attachment"
         if self._datos is not None:
-            return Response(content=self._datos, media_type=media_type or self.ctype, headers=h)
+            return Response(content=self._datos, media_type=tipo, headers=h)
         if self._largo is not None:
             h["Content-Length"] = str(self._largo)
         # iterador normal: Starlette lo recorre en otro hilo sin trabar el servidor
-        return StreamingResponse(self._trozos(), media_type=media_type or self.ctype, headers=h)
+        return StreamingResponse(self._trozos(), media_type=tipo, headers=h)
 
 
 def _abrir_sync(path):

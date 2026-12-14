@@ -59,6 +59,9 @@ const Pastillas = ({ opciones, valor, onChange, label }) => (
 );
 
 // Miniatura de un archivo ya guardado (foto o PDF); al tocarlo se abre.
+// Solo fotos normales y PDF se abren en el navegador; otro tipo (un SVG puede
+// llevar código) se abre como archivo sin mostrar, para que no corra nada.
+const TIPOS_EN_LINEA = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
 function ArchivoGuardado({ url, archivo, onQuitar }) {
   const [src, setSrc] = useState(null);
   const esFoto = archivo.content_type?.startsWith('image/');
@@ -72,7 +75,7 @@ function ArchivoGuardado({ url, archivo, onQuitar }) {
     const w = window.open('', '_blank');
     try {
       const r = await api.get(url, { responseType: 'blob' });
-      const obj = URL.createObjectURL(new Blob([r.data], { type: archivo.content_type }));
+      const obj = URL.createObjectURL(new Blob([r.data], { type: TIPOS_EN_LINEA.includes(archivo.content_type) ? archivo.content_type : 'application/octet-stream' }));
       if (w) w.location.href = obj; else window.location.href = obj;
     } catch { if (w) w.close(); toast.error('No se pudo abrir el archivo'); }
   };
@@ -238,7 +241,7 @@ export function AnotarMantenimiento({ open, onOpenChange, activo, personas, entr
             {total < MAX_ARCHIVOS && (
               <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3.5 text-sm font-medium hover:bg-muted/50">
                 <Camera className="h-4 w-4 text-[#00a5df]" /> Agregar foto o PDF
-                <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={agregar} data-testid="bit-archivos" />
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" multiple className="sr-only" onChange={agregar} data-testid="bit-archivos" />
               </label>
             )}
           </div>

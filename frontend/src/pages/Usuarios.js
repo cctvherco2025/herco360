@@ -128,7 +128,7 @@ export default function Usuarios() {
   const save = async () => {
     if (!form.name.trim()) { toast.error('Ingresa el nombre'); return; }
     if (!form.email.trim()) { toast.error('Ingresa el correo'); return; }
-    if (!editing && form.password.length < 4) { toast.error('La contraseña debe tener al menos 4 caracteres'); return; }
+    if ((!editing || form.password) && form.password.length < 8) { toast.error('La contraseña debe tener al menos 8 caracteres'); return; }
     if (!form.cargo_id) { toast.error('Selecciona el cargo'); return; }
     if (!areaOpcional && !form.area_id) { toast.error('Selecciona el área'); return; }
     if (enTienda && !form.sucursal) { toast.error('Selecciona la tienda/sucursal'); return; }
@@ -329,7 +329,7 @@ export default function Usuarios() {
               <Label>{editing ? 'Nueva contraseña (opcional)' : 'Contraseña'}</Label>
               <div className="relative">
                 <Input type={showPass ? 'text' : 'password'} value={form.password} onChange={(e) => setF('password', e.target.value)}
-                  placeholder={editing ? 'Dejar en blanco para no cambiar' : 'Mínimo 4 caracteres'} className="h-11 pr-10" data-testid="user-form-password" />
+                  placeholder={editing ? 'Dejar en blanco para no cambiar' : 'Mínimo 8 caracteres'} className="h-11 pr-10" data-testid="user-form-password" />
                 <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>

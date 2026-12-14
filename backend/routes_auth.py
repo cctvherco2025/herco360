@@ -1,5 +1,6 @@
 """Auth routes: register, login, me."""
-from fastapi import APIRouter, HTTPException, Depends
+import time
+from fastapi import APIRouter, HTTPException, Depends, Request
 from core import (db, hash_password, verify_password, create_access_token, new_id, now_iso, get_current_user,
                   CARGOS_SOLO_ADMIN, RETAIL, filtro_usuarios_depto)
 from models import RegisterInput, LoginInput, ChangePasswordInput
@@ -7,6 +8,49 @@ from notifications import notify_admins, create_notification
 from routes_users import normalizar_depto
 
 router = APIRouter(prefix='/auth', tags=['auth'])
+
+# ── Límite de intentos (seguridad, 2026-12-09) ─────────────────────────────
+# Sin límite alguien puede probar contraseñas sin parar. Tras 5 fallos seguidos
+# con un correo, o 20 desde una misma conexión, se espera 15 minutos. Vive en
+# memoria (un solo servidor en Render); al reiniciar se limpia, y está bien.
+VENTANA_S = 15 * 60
+MAX_POR_CORREO = 5
+MAX_POR_IP = 20
+_fallos = {}  # clave -> [primer_fallo, cuantos]
+
+
+def _ip(request: Request) -> str:
+    fwd = request.headers.get('x-forwarded-for', '')
+    return (fwd.split(',')[0].strip() if fwd else '') or (request.client.host if request.client else '?')
+
+
+def _vigente(clave):
+    f = _fallos.get(clave)
+    if f and time.monotonic() - f[0] > VENTANA_S:
+        _fallos.pop(clave, None)
+        return None
+    return f
+
+
+def _revisar_bloqueo(claves_max):
+    for clave, maximo in claves_max:
+        f = _vigente(clave)
+        if f and f[1] >= maximo:
+            faltan = max(1, int((VENTANA_S - (time.monotonic() - f[0])) // 60) + 1)
+            raise HTTPException(status_code=429,
+                                detail=f'Demasiados intentos. Espera {faltan} minutos y vuelve a probar.')
+
+
+def _anotar_fallo(claves):
+    if len(_fallos) > 20000:  # que no crezca sin fin
+        for k in [k for k, f in _fallos.items() if time.monotonic() - f[0] > VENTANA_S]:
+            _fallos.pop(k, None)
+    for clave in claves:
+        f = _vigente(clave)
+        if f:
+            f[1] += 1
+        else:
+            _fallos[clave] = [time.monotonic(), 1]
 
 
 def avatar_for(name):
@@ -64,10 +108,15 @@ async def register(data: RegisterInput):
 
 
 @router.post('/login')
-async def login(data: LoginInput):
-    user = await db.users.find_one({'email': data.email.lower()})
+async def login(data: LoginInput, request: Request):
+    correo = data.email.lower()
+    claves = [('correo', correo), ('ip', _ip(request))]
+    _revisar_bloqueo([(claves[0], MAX_POR_CORREO), (claves[1], MAX_POR_IP)])
+    user = await db.users.find_one({'email': correo})
     if not user or not verify_password(data.password, user['password_hash']):
+        _anotar_fallo(claves)
         raise HTTPException(status_code=401, detail='Credenciales incorrectas')
+    _fallos.pop(claves[0], None)
     if user['status'] == 'pending':
         raise HTTPException(status_code=403, detail='Tu cuenta aún está pendiente de aprobación')
     if user['status'] == 'rejected':
@@ -92,8 +141,12 @@ async def reset_password():
 @router.post('/change-password')
 async def change_password(data: ChangePasswordInput, user=Depends(get_current_user)):
     doc = await db.users.find_one({'id': user['id']}, {'password_hash': 1})
+    clave = ('cambio', user['id'])
+    _revisar_bloqueo([(clave, MAX_POR_CORREO)])
     if not doc or not verify_password(data.current_password, doc['password_hash']):
+        _anotar_fallo([clave])
         raise HTTPException(status_code=400, detail='La contraseña actual no es correcta')
+    _fallos.pop(clave, None)
     await db.users.update_one({'id': user['id']}, {'$set': {'password_hash': hash_password(data.new_password)}})
     return {'message': 'Contraseña actualizada'}
 

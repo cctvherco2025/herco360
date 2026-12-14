@@ -116,7 +116,7 @@ async def _subir_fotos(ticket_id: str, fotos: List[UploadFile]) -> list:
             continue
         if len(content) > MAX_FOTO:
             raise HTTPException(status_code=400, detail=f'Una foto supera el máximo de {MAX_FOTO // (1024 * 1024)} MB')
-        ctype = f.content_type or 'image/jpeg'
+        ctype = storage.tipo_foto(f.content_type)
         fid = new_id()
         ext = 'png' if 'png' in ctype else ('webp' if 'webp' in ctype else 'jpg')
         path = f'{storage.APP_NAME}/tickets/{ticket_id}/{fid}.{ext}'
