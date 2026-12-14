@@ -269,7 +269,7 @@ export default function MantPlanDetalle() {
           <Card title="Datos">
             <dl className="space-y-2.5 text-sm">
               {[['Frecuencia', frecuenciaTexto(p)], ['Empieza', fechaCorta(p.inicio)], ['Termina', fin],
-                ['Responsable', persona(data.responsable_id)], ['Supervisor', persona(p.supervisor_id)],
+                ['Responsable', persona(data.responsable_id)], [(p.supervisor_ids?.length > 1 ? 'Supervisores' : 'Supervisor'), (p.supervisor_ids?.length ? p.supervisor_ids : [p.supervisor_id]).map(persona).join(', ')],
                 ['Próximo ciclo', data.proximo_ciclo ? `${data.proximo_ciclo.numero} · ${fechaCorta(data.proximo_ciclo.inicio)}` : '—'],
                 ['Creada por', `${p.created_by_name} · ${fmtAt(p.created_at)}`]].map(([k, v]) => (
                 <div key={k}><dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{k}</dt><dd>{v}</dd></div>

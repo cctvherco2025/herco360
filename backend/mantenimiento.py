@@ -92,6 +92,10 @@ async def ensure_indexes():
     await db.mant_tareas.create_index([('responsable_id', 1), ('estado', 1)])
     await db.mant_tareas.create_index([('estado', 1), ('disponible_desde', 1)])
     await db.mant_tareas.create_index([('activo_id', 1), ('fecha', -1)])
+    # varios supervisores: los documentos viejos solo traen supervisor_id
+    for col in (db.mant_planes, db.mant_tareas):
+        async for d in col.find({'supervisor_ids': {'$exists': False}, 'supervisor_id': {'$type': 'string'}}, {'_id': 0, 'id': 1, 'supervisor_id': 1}):
+            await col.update_one({'id': d['id']}, {'$set': {'supervisor_ids': [d['supervisor_id']]}})
 
 
 # ── Utilidades ───────────────────────────────────────────────────
@@ -107,6 +111,12 @@ async def _usuario(uid, depto=None):
     """Usuario aprobado (y, con `depto`, de ese departamento)."""
     q = {'id': uid, 'status': 'approved', **(filtro_usuarios_depto(depto) if depto else {})}
     return await db.users.find_one(q, {'_id': 0, 'id': 1, 'name': 1, 'avatar_url': 1, 'position': 1})
+
+
+def supervisores(doc) -> list:
+    """Supervisores de una planificación o tarea (antes solo había uno)."""
+    ids = (doc or {}).get('supervisor_ids') or [(doc or {}).get('supervisor_id')]
+    return [i for i in dict.fromkeys(ids) if i]
 
 
 def depto_plan(plan) -> str:
@@ -156,7 +166,7 @@ async def _puede_gestionar_plan(user, plan):
     """Editar, pausar, reasignar: admin, supervisor, quien lo creó o
     responsable de todas las categorías de sus activos."""
     _, editables = await _contexto(user)
-    if es_super_admin(user) or user['id'] in (plan.get('supervisor_id'), plan.get('created_by')):
+    if es_super_admin(user) or user['id'] in supervisores(plan) or user['id'] == plan.get('created_by'):
         return True
     cats = set(plan.get('categoria_ids') or [])
     return bool(cats) and cats <= editables
@@ -179,7 +189,7 @@ def _responsable_actual(plan):
 async def acceso_menu(user=Depends(get_current_user)):  # no `acceso`: taparía al módulo acceso
     planificar = await _puede_planificar(user)
     es_parte = await db.mant_planes.find_one(
-        {'$or': [{'supervisor_id': user['id']}, {'responsables.usuario_id': user['id']}], 'estado': {'$ne': 'borrador'}}, {'_id': 1})
+        {'$or': [{'supervisor_ids': user['id']}, {'responsables.usuario_id': user['id']}], 'estado': {'$ne': 'borrador'}}, {'_id': 1})
     tiene_tareas = await db.mant_tareas.find_one({'responsable_id': user['id']}, {'_id': 1})
     pendientes = await db.mant_tareas.count_documents({'responsable_id': user['id'], 'estado': 'pendiente'})
     # quien planifica siempre ve "Mis mantenimientos" (aunque todavía no tenga tareas);
@@ -295,7 +305,8 @@ async def delete_checklist(cid: str, user=Depends(require_modulo('checklists')))
 class PlanInput(BaseModel):
     nombre: str
     descripcion: Optional[str] = ''
-    supervisor_id: str
+    supervisor_id: Optional[str] = None  # versión vieja de la pantalla: uno solo
+    supervisor_ids: Optional[list] = None
     responsable_id: str
     inicio: str
     frecuencia: str
@@ -404,19 +415,34 @@ def _dia_mes_segun(defs, frecuencia):
             d['dia_mes'] = None
 
 
-async def _validar_personas(supervisor_id, responsable_id, depto):
-    """Supervisor y responsable: del departamento de la planificación."""
-    sup = await _usuario(_txt(supervisor_id, 60), depto)
-    if not sup:
-        raise HTTPException(status_code=400, detail='Elige el supervisor')
-    if not await acceso.con_modulo([sup['id']], 'planes'):
-        raise HTTPException(status_code=400, detail=f'{sup["name"]} no tiene Planificaciones en su perfil: no puede supervisar')
+MAX_SUPERVISORES = 5
+
+
+async def _validar_personas(data, depto):
+    """Supervisores (uno o varios, de cualquier departamento: hay trabajos en
+    conjunto entre áreas) y responsable (del departamento de la planificación).
+    Devuelve (lista de supervisores, responsable)."""
+    ids = [_txt(i, 60) for i in (data.supervisor_ids or [data.supervisor_id]) if _txt(i, 60)]
+    ids = list(dict.fromkeys(ids))
+    if not ids:
+        raise HTTPException(status_code=400, detail='Elige al menos un supervisor')
+    if len(ids) > MAX_SUPERVISORES:
+        raise HTTPException(status_code=400, detail=f'Máximo {MAX_SUPERVISORES} supervisores')
+    sups = []
+    for i in ids:
+        sup = await _usuario(i)
+        if not sup:
+            raise HTTPException(status_code=400, detail='Uno de los supervisores no existe o no está aprobado')
+        if not await acceso.con_modulo([sup['id']], 'planes'):
+            raise HTTPException(status_code=400, detail=f'{sup["name"]} no tiene Planificaciones en su perfil: no puede supervisar')
+        sups.append(sup)
+    responsable_id = data.responsable_id
     resp = await _usuario(_txt(responsable_id, 60), depto)
     if not resp:
         raise HTTPException(status_code=400, detail='Elige el responsable')
     if not await acceso.con_modulo([resp['id']], 'mis_mant'):
         raise HTTPException(status_code=400, detail=f'{resp["name"]} no tiene Mis mantenimientos en su perfil: no se le puede asignar')
-    return sup, resp
+    return sups, resp
 
 
 async def _cambio(plan, user, resumen, **extra):
@@ -439,9 +465,13 @@ async def opciones(user=Depends(require_modulo('planes'))):
     ids = [u['id'] for u in usuarios]
     supervisan, responden = await acceso.con_modulo(ids, 'planes'), await acceso.con_modulo(ids, 'mis_mant')
     usuarios = [{**u, 'supervisa': u['id'] in supervisan, 'responde': u['id'] in responden} for u in usuarios]
+    # supervisores: de cualquier departamento (trabajos en conjunto entre áreas)
+    todos = await db.users.find({'status': 'approved'}, {'_id': 0, 'id': 1, 'name': 1, 'position': 1, 'area': 1, 'departamento': 1}).sort('name', 1).to_list(3000)
+    sup_todos = await acceso.con_modulo([u['id'] for u in todos], 'planes')
+    supervisores_todos = [u for u in todos if u['id'] in sup_todos]
     checklists = await db.mant_checklists.find({'eliminado': {'$ne': True}, **filtro_depto(user)}, {'_id': 0, 'id': 1, 'nombre': 1, 'items': 1}).sort('nombre', 1).to_list(500)
     return serialize_doc({
-        'usuarios': usuarios, 'checklists': [{'id': c['id'], 'nombre': c['nombre'], 'preguntas': len(c['items'])} for c in checklists],
+        'usuarios': usuarios, 'supervisores': supervisores_todos, 'checklists': [{'id': c['id'], 'nombre': c['nombre'], 'preguntas': len(c['items'])} for c in checklists],
         'activos': activos, 'categorias': [{'id': c['id'], 'nombre': c['nombre'], 'icono': c.get('icono')} for c in cats],
         'frecuencias': {k: v[2] for k, v in motor.FRECUENCIAS.items()},
     })
@@ -467,12 +497,13 @@ async def create_plan(data: PlanInput, activar: bool = False, user=Depends(requi
     frecuencia = _limpiar_frecuencia(data)
     defs, cats = await _limpiar_definiciones(data.definiciones, user)
     depto = await _depto_de_categorias(cats)
-    sup, resp = await _validar_personas(data.supervisor_id, data.responsable_id, depto)
+    sups, resp = await _validar_personas(data, depto)
     _dia_mes_segun(defs, frecuencia['frecuencia'])
     n = await db.counters.find_one_and_update({'_id': 'mant_planes'}, {'$inc': {'n': 1}}, upsert=True, return_document=ReturnDocument.AFTER)
     plan = {
         'id': new_id(), 'numero': f'MNT-{n["n"]:03d}', 'nombre': nombre, 'descripcion': _txt(data.descripcion, 1000),
-        'supervisor_id': sup['id'], 'responsables': [{'usuario_id': resp['id'], 'desde_ciclo': 1}],
+        'supervisor_id': sups[0]['id'], 'supervisor_ids': [x['id'] for x in sups],
+        'responsables': [{'usuario_id': resp['id'], 'desde_ciclo': 1}],
         **frecuencia, 'definiciones': defs, 'categoria_ids': cats, 'departamento': depto,
         'estado': 'activa' if activar else 'borrador', 'ciclo_actual': 0, 'saltar_hasta': 0,
         'created_at': now_iso(), 'created_by': user['id'], 'created_by_name': user['name'],
@@ -488,7 +519,7 @@ async def create_plan(data: PlanInput, activar: bool = False, user=Depends(requi
 
 
 async def _al_activar(plan, user):
-    await _avisar([plan['supervisor_id'], _responsable_actual(plan)], 'mant_plan_activado',
+    await _avisar([*supervisores(plan), _responsable_actual(plan)], 'mant_plan_activado',
                   f'{plan["numero"]} · {plan["nombre"]}: se activó la planificación de mantenimiento.',
                   plan['id'], 'mant_plan', user)
 
@@ -510,9 +541,10 @@ async def update_plan(plan_id: str, data: PlanInput, user=Depends(require_modulo
     defs, cats = await _limpiar_definiciones(data.definiciones, user, plan.get('definiciones'))
     if await _depto_de_categorias(cats) != depto_plan(plan):
         raise HTTPException(status_code=400, detail='Los activos tienen que ser del departamento de la planificación')
-    sup, resp = await _validar_personas(data.supervisor_id, data.responsable_id, depto_plan(plan))
+    sups, resp = await _validar_personas(data, depto_plan(plan))
+    sup_ids = [x['id'] for x in sups]
     _dia_mes_segun(defs, data.frecuencia if plan['estado'] == 'borrador' else plan['frecuencia'])
-    cambios, upd = [], {'nombre': nombre, 'descripcion': _txt(data.descripcion, 1000), 'supervisor_id': sup['id'],
+    cambios, upd = [], {'nombre': nombre, 'descripcion': _txt(data.descripcion, 1000), 'supervisor_id': sup_ids[0], 'supervisor_ids': sup_ids,
                         'definiciones': defs, 'categoria_ids': cats}
     if plan['estado'] == 'borrador':
         upd.update(_limpiar_frecuencia(data))
@@ -528,7 +560,9 @@ async def update_plan(plan_id: str, data: PlanInput, user=Depends(require_modulo
             rs = [r for r in plan.get('responsables', []) if (r.get('desde_ciclo') or 1) < siguiente]
             upd['responsables'] = rs + [{'usuario_id': resp['id'], 'desde_ciclo': siguiente}]
             cambios.append(f'responsable: {resp["name"]} desde el ciclo {siguiente}')
-    for k, lbl in (('nombre', 'nombre'), ('descripcion', 'descripción'), ('supervisor_id', 'supervisor'),
+    if sup_ids != supervisores(plan):
+        cambios.append('supervisores' if len(sup_ids) > 1 else 'supervisor')
+    for k, lbl in (('nombre', 'nombre'), ('descripcion', 'descripción'),
                    ('fin_tipo', 'fin'), ('fin_valor', 'fin'), ('frecuencia', 'frecuencia'), ('inicio', 'inicio')):
         if k in upd and plan.get(k) != upd[k] and lbl not in cambios:
             cambios.append(lbl)
@@ -543,7 +577,15 @@ async def update_plan(plan_id: str, data: PlanInput, user=Depends(require_modulo
     if not cambios:
         return serialize_doc(plan)
     await db.mant_planes.update_one({'id': plan_id}, {'$set': {**upd, 'updated_at': now_iso(), 'updated_by': user['name']}})
-    aplica = '' if plan['estado'] == 'borrador' else ' (aplica desde el próximo ciclo)'
+    if sup_ids != supervisores(plan):
+        # la supervisión sí pasa a las tareas abiertas: avisos de fallas y vencidas
+        await db.mant_tareas.update_many({'plan_id': plan_id, 'estado': {'$in': list(ABIERTAS)}},
+                                         {'$set': {'supervisor_id': sup_ids[0], 'supervisor_ids': sup_ids}})
+    otros = [c for c in cambios if c not in ('supervisor', 'supervisores')]
+    aplica = '' if plan['estado'] == 'borrador' else \
+        ' (supervisión desde ya, también en las tareas abiertas)' if not otros else \
+        ' (aplica desde el próximo ciclo; la supervisión desde ya)' if len(otros) < len(cambios) else \
+        ' (aplica desde el próximo ciclo)'
     await _cambio(plan, user, 'Editada: ' + ', '.join(cambios) + aplica,
                   antes={k: plan.get(k) for k in upd}, despues=upd)
     return serialize_doc(await _plan_o_404(plan_id))
@@ -636,7 +678,7 @@ async def list_planes(user=Depends(require_modulo('planes'))):
     admin, editables = await _contexto(user)
     admin = es_super_admin(user)
     q = {} if admin else {'$or': [
-        {'supervisor_id': user['id']}, {'created_by': user['id']}, {'responsables.usuario_id': user['id']},
+        {'supervisor_ids': user['id']}, {'created_by': user['id']}, {'responsables.usuario_id': user['id']},
         {'categoria_ids': {'$in': list(editables)}},
     ]}
     planes = await db.mant_planes.find(q, {'_id': 0}).sort('numero', -1).to_list(1000)
@@ -647,7 +689,7 @@ async def list_planes(user=Depends(require_modulo('planes'))):
         {'$match': {'plan_id': {'$in': ids}, 'estado': 'pendiente', 'vence_en': {'$lte': ahora}}},
         {'$group': {'_id': '$plan_id', 'n': {'$sum': 1}}}]).to_list(1000)}
     ciclos = {c['plan_id']: c for c in await db.mant_ciclos.find({'plan_id': {'$in': ids}, 'estado': 'abierto'}, {'_id': 0}).sort('numero', 1).to_list(1000)}
-    gente = await _nombres([p['supervisor_id'] for p in planes] + [_responsable_actual(p) for p in planes])
+    gente = await _nombres([i for p in planes for i in supervisores(p)] + [_responsable_actual(p) for p in planes])
     out = []
     for p in planes:
         c = ciclos.get(p['id'])
@@ -656,6 +698,7 @@ async def list_planes(user=Depends(require_modulo('planes'))):
             'intervalo_dias': p.get('intervalo_dias'), 'inicio': p['inicio'], 'fin_tipo': p.get('fin_tipo'), 'fin_valor': p.get('fin_valor'),
             'tareas_por_ciclo': len(p.get('definiciones', [])), 'ciclo_actual': p.get('ciclo_actual', 0),
             'supervisor': gente.get(p['supervisor_id']), 'responsable': gente.get(_responsable_actual(p)),
+            'supervisores': [gente[i] for i in supervisores(p) if i in gente],
             'ciclo': {k: c.get(k) for k in ('numero', 'inicio', 'fin', 'total', 'completadas')} if c else None,
             'vencidas': vencidas.get(p['id'], 0),
             'puede_gestionar': await _puede_gestionar_plan(user, p),
@@ -676,7 +719,7 @@ async def get_plan(plan_id: str, ciclo: Optional[int] = None, user=Depends(requi
                                                          {'_id': 0, 'id': 1, 'codigo': 1, 'nombre': 1, 'sucursal': 1, 'estado': 1}).to_list(1000)}
     checklists = {c['id']: c for c in await db.mant_checklists.find({'id': {'$in': [d['checklist_id'] for d in plan.get('definiciones', [])]}},
                                                                    {'_id': 0, 'id': 1, 'nombre': 1, 'eliminado': 1}).to_list(500)}
-    gente = await _nombres([plan['supervisor_id']] + [r['usuario_id'] for r in plan.get('responsables', [])] + [t['responsable_id'] for t in tareas])
+    gente = await _nombres(supervisores(plan) + [r['usuario_id'] for r in plan.get('responsables', [])] + [t['responsable_id'] for t in tareas])
     ini = date.fromisoformat(plan['inicio'])
     proximo = None
     if plan['estado'] == 'activa':
@@ -725,7 +768,7 @@ async def _crear_ciclo(plan, n, hoy, ahora):
             'plan_nombre': plan['nombre'], 'ciclo_id': ciclo['id'], 'ciclo_numero': n, 'definicion_id': d['id'],
             'activo_id': a['id'], 'activo_codigo': a['codigo'], 'activo_nombre': a['nombre'], 'activo_categoria_id': a['categoria_id'],
             'sucursal': a['sucursal'], 'ubicacion': a.get('ubicacion') or '',
-            'responsable_id': responsable, 'supervisor_id': plan['supervisor_id'],
+            'responsable_id': responsable, 'supervisor_id': plan['supervisor_id'], 'supervisor_ids': supervisores(plan),
             'checklist': {'id': ch['id'], 'nombre': ch['nombre'], 'version': ch.get('version', 1), 'items': ch['items'],
                           'antes_despues': bool(ch.get('antes_despues'))},
             'fecha': fecha.isoformat(), 'disponible_desde': disp, 'vence_en': vence,
@@ -760,9 +803,9 @@ async def _cerrar_ciclo(ciclo):
     await _recontar(ciclo['id'])
     c = await db.mant_ciclos.find_one({'id': ciclo['id']}, {'_id': 0})
     if c.get('incompletas'):
-        plan = await db.mant_planes.find_one({'id': c['plan_id']}, {'_id': 0, 'id': 1, 'numero': 1, 'nombre': 1, 'supervisor_id': 1})
+        plan = await db.mant_planes.find_one({'id': c['plan_id']}, {'_id': 0, 'id': 1, 'numero': 1, 'nombre': 1, 'supervisor_id': 1, 'supervisor_ids': 1})
         if plan:
-            await _avisar([plan['supervisor_id']], 'mant_ciclo_incompleto',
+            await _avisar(supervisores(plan), 'mant_ciclo_incompleto',
                           f'{plan["numero"]} · {plan["nombre"]}: el ciclo {c["numero"]} cerró con {c["incompletas"]} de {c["total"]} tareas incompletas.',
                           plan['id'], 'mant_plan')
 
@@ -798,7 +841,7 @@ async def revisar_planes(solo_plan=None):
                 and not await db.mant_ciclos.find_one({'plan_id': plan['id'], 'estado': 'abierto'}, {'_id': 1}):
             r = await db.mant_planes.update_one({'id': plan['id'], 'estado': 'activa'}, {'$set': {'estado': 'finalizada', 'finalizada_at': now_iso()}})
             if r.modified_count:
-                await _avisar([plan['supervisor_id']], 'mant_plan_finalizado',
+                await _avisar(supervisores(plan), 'mant_plan_finalizado',
                               f'{plan["numero"]} · {plan["nombre"]}: terminó su último ciclo.', plan['id'], 'mant_plan')
 
 
@@ -834,7 +877,7 @@ async def revisar_tareas():
             msg = f'{t["numero"]}: venció sin hacerse y quedó incompleta ({t["activo_codigo"]} · {t["checklist"]["nombre"]}).'
         else:
             msg = f'{t["numero"]}: venció el plazo; todavía se puede hacer, quedará como tardía ({t["activo_codigo"]}).'
-        await _avisar([t['responsable_id'], t['supervisor_id']], 'mant_tarea_vencida', msg, t['id'])
+        await _avisar([t['responsable_id'], *supervisores(t)], 'mant_tarea_vencida', msg, t['id'])
 
 
 async def revisar():
@@ -910,7 +953,7 @@ async def todas_tareas(responsable_id: Optional[str] = None, sucursal: Optional[
 
 
 async def _tarea_visible(user, t):
-    if user['id'] in (t.get('responsable_id'), t.get('supervisor_id'), t.get('completada_por')):
+    if user['id'] in (t.get('responsable_id'), t.get('completada_por')) or user['id'] in supervisores(t):
         return True
     plan = await db.mant_planes.find_one({'id': t['plan_id']}, {'_id': 0})
     return bool(plan) and await _puede_gestionar_plan(user, plan)
@@ -924,7 +967,7 @@ async def get_tarea(tid: str, user=Depends(require_modulo('mis_mant', 'planes'))
     if not await _tarea_visible(user, t):
         raise HTTPException(status_code=403, detail='No tienes acceso a esta tarea')
     activo = await db.activos.find_one({'id': t['activo_id']}, {'_id': 0, 'id': 1, 'codigo': 1, 'nombre': 1, 'foto': 1, 'ubicacion': 1, 'sucursal': 1})
-    gente = await _nombres([t['responsable_id'], t['supervisor_id'], t.get('completada_por')])
+    gente = await _nombres([t['responsable_id'], *supervisores(t), t.get('completada_por')])
     plan = await db.mant_planes.find_one({'id': t['plan_id']}, {'_id': 0})
     gestiona = bool(plan) and await _puede_gestionar_plan(user, plan)
     usuarios = await db.users.find({'status': 'approved', **filtro_usuarios_depto(depto_plan(plan))},
@@ -1057,7 +1100,7 @@ async def completar(tid: str, data: str = Form(...), photos: List[UploadFile] = 
         eleccion = f' ({", ".join(v) if isinstance(v, list) else v})' if it['tipo'] in ('unica', 'multiple') else ''
         await routes_activos._historial(activo, 'falla', f'Falla en {t["numero"]}: {it["texto"]}{eleccion} — {por_item[it["id"]]["comentario"]}', user, tarea_id=tid)
     if fallas:
-        await _avisar([t['supervisor_id']], 'mant_falla',
+        await _avisar(supervisores(t), 'mant_falla',
                       f'{t["numero"]}: {len(fallas)} falla{"s" if len(fallas) > 1 else ""} en {t["activo_codigo"]} · {t["activo_nombre"]} ({t["sucursal"]}).',
                       tid, actor=user)
     return serialize_doc(await db.mant_tareas.find_one({'id': tid}, {'_id': 0}))
@@ -1329,7 +1372,7 @@ async def agenda(start: str, end: str, user=Depends(get_current_user)):
     uid = user['id']
     out = []
     for t in await db.mant_tareas.find(
-            {'$or': [{'responsable_id': uid}, {'supervisor_id': uid}], 'estado': {'$ne': 'cancelada'},
+            {'$or': [{'responsable_id': uid}, {'supervisor_ids': uid}], 'estado': {'$ne': 'cancelada'},
              'fecha': {'$gte': start, '$lte': end}},
             {'_id': 0, 'respuestas': 0, 'antes': 0, 'despues': 0, 'checklist.items': 0}).to_list(2000):
         out.append({'id': t['id'], 'tarea_id': t['id'], 'numero': t['numero'], 'plan_id': t['plan_id'], 'plan_numero': t['plan_numero'],
@@ -1338,7 +1381,7 @@ async def agenda(start: str, end: str, user=Depends(get_current_user)):
                     'estado': t['estado'], 'tardia': t.get('tardia', False), 'proyectada': False,
                     'rol': 'responsable' if t['responsable_id'] == uid else 'supervisor'})
     # próximos ciclos (calculados) de las planificaciones activas en que participa
-    planes = await db.mant_planes.find({'estado': 'activa', '$or': [{'supervisor_id': uid}, {'responsables.usuario_id': uid}]},
+    planes = await db.mant_planes.find({'estado': 'activa', '$or': [{'supervisor_ids': uid}, {'responsables.usuario_id': uid}]},
                                        {'_id': 0}).to_list(500)
     ids_activos = list({d['activo_id'] for p in planes for d in p.get('definiciones', [])})
     activos = {a['id']: a for a in await db.activos.find({'id': {'$in': ids_activos}},
@@ -1357,7 +1400,7 @@ async def agenda(start: str, end: str, user=Depends(get_current_user)):
             if a_ini > d1 and not any(k[0] == n for k in rep):
                 break
             responsable = motor.responsable_de_ciclo(p.get('responsables'), n)
-            if uid in (responsable, p['supervisor_id']):
+            if uid == responsable or uid in supervisores(p):
                 for d in p.get('definiciones', []):
                     a = activos.get(d['activo_id'])
                     if not a or a.get('estado') != 'activo' or d['checklist_id'] not in checklists:
@@ -1392,7 +1435,7 @@ async def _programados(user, activo_ids):
         abiertas.setdefault((t['plan_id'], t['definicion_id']), t)
     checklists = {c['id']: c['nombre'] for c in await db.mant_checklists.find(
         {'id': {'$in': list({d['checklist_id'] for p in planes for d in p.get('definiciones', [])})}}, {'_id': 0, 'id': 1, 'nombre': 1}).to_list(1000)}
-    gente = await _nombres([p['supervisor_id'] for p in planes] + [_responsable_actual(p) for p in planes])
+    gente = await _nombres([i for p in planes for i in supervisores(p)] + [_responsable_actual(p) for p in planes])
     persona = lambda uid: {'id': uid, 'name': (gente.get(uid) or {}).get('name', '—')} if uid else None
     ahora = _ahora()
     out = {}
@@ -1423,6 +1466,7 @@ async def _programados(user, activo_ids):
                 'frecuencia': p['frecuencia'], 'intervalo_dias': p.get('intervalo_dias'), 'definicion_id': d['id'],
                 'checklist': checklists.get(d['checklist_id'], '—'), 'checklist_id': d['checklist_id'],
                 'responsable': persona(_responsable_actual(p)), 'supervisor': persona(p['supervisor_id']),
+                'supervisores': [persona(i) for i in supervisores(p)],
                 'hora': d.get('hora'), 'horas_plazo': d.get('horas_plazo'), 'aviso_previo_dias': d.get('aviso_previo_dias', 0),
                 'recordatorio_horas': d.get('recordatorio_horas', 0), 'acepta_tardias': d.get('acepta_tardias', False),
                 'proximo': prox, 'puede_gestionar': gestiona,

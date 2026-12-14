@@ -13,7 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { NativeSelect } from '@/components/recorridos/RecorridoWizard';
 import { fechaCorta } from '@/components/CalendarioFecha';
-import { Buscador, fechaHora } from '@/components/mantenimiento/comunes';
+import { Buscador, BuscadorVarios, fechaHora } from '@/components/mantenimiento/comunes';
 import CuandoToca, { esDeMeses, diaMesDe } from '@/components/mantenimiento/CuandoToca';
 import SelectorHora from '@/components/SelectorHora';
 
@@ -136,7 +136,7 @@ export default function MantPlanForm() {
   const [opciones, setOpciones] = useState(null);
   const [plan, setPlan] = useState(null);
   const [paso, setPaso] = useState(1);
-  const [g, setG] = useState({ nombre: '', descripcion: '', supervisor_id: '', responsable_id: '', inicio: ymd(new Date()), frecuencia: 'mensual', intervalo_dias: 30, fin_tipo: 'nunca', fin_valor: '' });
+  const [g, setG] = useState({ nombre: '', descripcion: '', supervisor_ids: [], responsable_id: '', inicio: ymd(new Date()), frecuencia: 'mensual', intervalo_dias: 30, fin_tipo: 'nunca', fin_valor: '' });
   const [defs, setDefs] = useState([]);
   const [base, setBase] = useState(DEF_BASE);
   const [preview, setPreview] = useState(null);
@@ -149,7 +149,7 @@ export default function MantPlanForm() {
     api.get(`/mantenimiento/planes/${id}`).then(({ data }) => {
       const p = data.plan;
       setPlan({ ...p, responsable_id: data.responsable_id });
-      setG({ nombre: p.nombre, descripcion: p.descripcion || '', supervisor_id: p.supervisor_id, responsable_id: data.responsable_id,
+      setG({ nombre: p.nombre, descripcion: p.descripcion || '', supervisor_ids: p.supervisor_ids?.length ? p.supervisor_ids : [p.supervisor_id].filter(Boolean), responsable_id: data.responsable_id,
         inicio: p.inicio, frecuencia: p.frecuencia, intervalo_dias: p.intervalo_dias || 30, fin_tipo: p.fin_tipo || 'nunca', fin_valor: p.fin_valor ?? '' });
       setDefs(p.definiciones.map((d) => ({ ...d, _k: d.id })));
     }).catch(() => setError('No se pudo cargar la planificación.'));
@@ -192,12 +192,14 @@ export default function MantPlanForm() {
   // solo quien tiene el módulo en su perfil: hace los mantenimientos (Mis mantenimientos) o supervisa (Planificaciones)
   const persona = (u) => ({ id: u.id, label: u.name, sub: [u.position, u.area].filter(Boolean).join(' · ') });
   const responden = opciones.usuarios.filter((u) => u.responde !== false).map(persona);
-  const supervisan = opciones.usuarios.filter((u) => u.supervisa !== false).map(persona);
+  // supervisores: de cualquier departamento (trabajos en conjunto entre áreas)
+  const supervisan = (opciones.supervisores || opciones.usuarios.filter((u) => u.supervisa !== false))
+    .map((u) => ({ ...persona(u), sub: [u.position, u.departamento].filter(Boolean).join(' · ') }));
 
   const validarPaso1 = () => {
     if (!g.nombre.trim()) return 'Escribe el nombre';
     if (!g.responsable_id) return 'Elige el responsable';
-    if (!g.supervisor_id) return 'Elige el supervisor';
+    if (!g.supervisor_ids.length) return 'Elige al menos un supervisor';
     if (!g.inicio) return 'Elige la fecha de inicio';
     if (g.frecuencia === 'cada_n_dias' && !(Number(g.intervalo_dias) >= 1)) return 'Indica cada cuántos días';
     if (g.fin_tipo === 'ciclos' && !(Number(g.fin_valor) >= 1)) return 'Indica cuántos ciclos';
@@ -238,7 +240,7 @@ export default function MantPlanForm() {
         <ArrowLeft className="h-4 w-4" /> {editando ? plan.numero : 'Planificaciones'}
       </button>
       <h1 className="font-heading text-2xl sm:text-3xl font-semibold">{editando ? `Editar ${plan.numero}` : 'Nueva planificación'}</h1>
-      {bloqueada && <p className="text-sm text-muted-foreground mt-1">Los cambios aplican desde el próximo ciclo; el ciclo en curso y sus tareas no cambian.</p>}
+      {bloqueada && <p className="text-sm text-muted-foreground mt-1">Los cambios aplican desde el próximo ciclo que se genere; las tareas ya generadas no cambian (el ciclo en curso y, una semana antes de empezar, el siguiente).</p>}
 
       <div className="flex gap-2 my-5" role="tablist">
         {[[1, 'Datos generales'], [2, `Tareas${defs.length ? ` · ${defs.length}` : ''}`]].map(([n, l]) => (
@@ -262,8 +264,10 @@ export default function MantPlanForm() {
             <Campo label="Responsable * (quien hace las tareas)" ayuda={bloqueada ? 'Si cambia, aplica desde el próximo ciclo; las tareas pendientes se reasignan aparte.' : null}>
               <Buscador value={g.responsable_id} onChange={(v) => set('responsable_id', v)} opciones={responden} placeholder="Elegir persona…" testid="plan-responsable" />
             </Campo>
-            <Campo label="Supervisor * (recibe avisos de fallas e incumplimientos)">
-              <Buscador value={g.supervisor_id} onChange={(v) => set('supervisor_id', v)} opciones={supervisan} placeholder="Elegir persona…" testid="plan-supervisor" />
+            <Campo label="Supervisores * (reciben avisos de fallas e incumplimientos)"
+              ayuda="Puedes agregar varios, también de otros departamentos, para trabajos en conjunto.">
+              <BuscadorVarios value={g.supervisor_ids} onChange={(v) => set('supervisor_ids', v)} opciones={supervisan}
+                agregar="Agregar otro supervisor…" testid="plan-supervisor" />
             </Campo>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t" data-tour="plan-frecuencia">

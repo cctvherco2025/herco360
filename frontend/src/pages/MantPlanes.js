@@ -91,7 +91,7 @@ export default function MantPlanes() {
                 </div>
                 <p className="font-heading font-semibold mt-1 truncate">{p.nombre}</p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {frecuenciaTexto(p)} · {p.tareas_por_ciclo} tarea{p.tareas_por_ciclo === 1 ? '' : 's'} por ciclo · Responsable: {p.responsable?.name || '—'} · Supervisor: {p.supervisor?.name || '—'}
+                  {frecuenciaTexto(p)} · {p.tareas_por_ciclo} tarea{p.tareas_por_ciclo === 1 ? '' : 's'} por ciclo · Responsable: {p.responsable?.name || '—'} · {p.supervisores?.length > 1 ? `Supervisores: ${p.supervisores.map((s) => s.name).join(', ')}` : `Supervisor: ${p.supervisor?.name || '—'}`}
                 </p>
               </div>
               <div className="flex items-center gap-3 sm:w-auto">

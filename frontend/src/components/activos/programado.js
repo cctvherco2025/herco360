@@ -42,6 +42,9 @@ export function avisoTexto(p, yoId) {
   const cuando = !p.aviso_previo_dias ? 'el día que toca' : p.aviso_previo_dias === 1 ? '1 día antes' : `${p.aviso_previo_dias} días antes`;
   const h = Number(p.recordatorio_horas) || 0;
   const rec = !h ? '' : h % 24 === 0 ? ` y ${h === 24 ? 'un día' : `${h / 24} días`} antes de vencer` : ` y ${h} horas antes de vencer`;
-  const sup = p.supervisor?.id === yoId ? 'te avisa a ti' : `avisa a ${(p.supervisor?.name || '').split(/\s+/).slice(0, 2).join(' ')}`;
+  const sups = (p.supervisores?.length ? p.supervisores : [p.supervisor]).filter(Boolean);
+  const nombres = sups.map((s) => (s.id === yoId ? 'ti' : (s.name || '').split(/\s+/).slice(0, 2).join(' ')));
+  const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}` : nombres[0] || '';
+  const sup = `avisa a ${lista}`;
   return `Avisa a ${quien} ${cuando}${rec}. Si se vence o hay una falla, ${sup}.`;
 }

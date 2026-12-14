@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Check, ChevronDown, Search, ImageOff, Plus } from 'lucide-react';
+import { Check, ChevronDown, Search, ImageOff, Plus, X } from 'lucide-react';
 import api from '@/lib/api';
 import { fmtHora } from '@/lib/time';
 import { fechaCorta } from '@/components/CalendarioFecha';
@@ -141,6 +141,35 @@ export function Buscador({ value, onChange, opciones, placeholder = 'Elegir…',
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+// Varias personas (p. ej. supervisores): las elegidas como chips y un buscador
+// para agregar otra. `value` es la lista de ids; la primera es la principal.
+export function BuscadorVarios({ value = [], onChange, opciones, placeholder = 'Elegir persona…', agregar = 'Agregar otra persona…', max = 5, testid }) {
+  const porId = useMemo(() => Object.fromEntries(opciones.map((o) => [o.id, o])), [opciones]);
+  const libres = opciones.filter((o) => !value.includes(o.id));
+  return (
+    <div className="space-y-2" data-testid={testid}>
+      {value.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {value.map((id) => (
+            <span key={id} className="inline-flex max-w-full items-center gap-1 rounded-full border bg-muted/50 pl-3 pr-1 py-1 text-sm">
+              <span className="truncate">{porId[id]?.label || 'Persona'}</span>
+              {porId[id]?.sub && <span className="hidden sm:inline truncate text-[11px] text-muted-foreground">· {porId[id].sub}</span>}
+              <button type="button" onClick={() => onChange(value.filter((x) => x !== id))} aria-label={`Quitar a ${porId[id]?.label || 'esta persona'}`}
+                className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {value.length < max && (
+        <Buscador value="" onChange={(id) => onChange([...value, id])} opciones={libres}
+          placeholder={value.length ? agregar : placeholder} testid={testid ? `${testid}-agregar` : undefined} />
+      )}
+    </div>
   );
 }
 

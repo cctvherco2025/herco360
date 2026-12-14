@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { NativeSelect } from '@/components/recorridos/RecorridoWizard';
 import { fechaCorta } from '@/components/CalendarioFecha';
 import SelectorHora from '@/components/SelectorHora';
-import { FRECUENCIAS, Buscador } from '@/components/mantenimiento/comunes';
+import { FRECUENCIAS, Buscador, BuscadorVarios } from '@/components/mantenimiento/comunes';
 import { CodigoChip } from '@/components/activos/comunes';
 
 /* Programar el mantenimiento de un equipo en una sola ventana: checklist,
@@ -60,12 +60,13 @@ export default function ProgramarMantenimiento({ open, onOpenChange, activo, onS
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const responden = useMemo(() => (op?.usuarios || []).filter((u) => u.responde), [op]);
-  const supervisan = useMemo(() => (op?.usuarios || []).filter((u) => u.supervisa), [op]);
+  // supervisores: de cualquier departamento (trabajos en conjunto entre áreas)
+  const supervisan = useMemo(() => op?.supervisores || (op?.usuarios || []).filter((u) => u.supervisa), [op]);
   // para los buscadores: el cargo y el área debajo del nombre (también se buscan)
   const sub = (u) => [u.position, u.area].filter(Boolean).join(' · ');
   const opResponden = useMemo(() => responden.map((u) => ({ id: u.id, label: u.name, sub: sub(u) })), [responden]);
   const opSupervisan = useMemo(() => supervisan.map((u) => ({
-    id: u.id, label: u.id === user?.id ? `Ti (${nombreCorto(u.name)})` : u.name, sub: sub(u),
+    id: u.id, label: u.id === user?.id ? `Ti (${nombreCorto(u.name)})` : u.name, sub: [u.position, u.departamento].filter(Boolean).join(' · '),
   })), [supervisan, user]);
 
   // valores de partida cada vez que se abre
@@ -74,7 +75,7 @@ export default function ProgramarMantenimiento({ open, onOpenChange, activo, onS
     const yoSupervisa = supervisan.some((u) => u.id === user?.id);
     setG({
       checklist_id: op.checklists[0]?.id || '', frecuencia: 'mensual', inicio: manana(),
-      responsable_id: responden[0]?.id || '', supervisor_id: yoSupervisa ? user.id : (supervisan[0]?.id || ''),
+      responsable_id: responden[0]?.id || '', supervisor_ids: yoSupervisa ? [user.id] : (supervisan[0] ? [supervisan[0].id] : []),
       aviso_previo_dias: 0, recordatorio_horas: 24, hora: '08:00', horas_plazo: 48, acepta_tardias: true,
       fin_tipo: 'nunca', fin_valor: '',
     });
@@ -89,13 +90,13 @@ export default function ProgramarMantenimiento({ open, onOpenChange, activo, onS
   const guardar = async () => {
     if (!g.checklist_id) { toast.error('Elige el checklist'); return; }
     if (!g.responsable_id) { toast.error('Elige quién lo hace'); return; }
-    if (!g.supervisor_id) { toast.error('Elige a quién se avisa si se vence o hay una falla'); return; }
+    if (!g.supervisor_ids.length) { toast.error('Elige a quién se avisa si se vence o hay una falla'); return; }
     if (g.fin_tipo === 'fecha' && !g.fin_valor) { toast.error('Elige la fecha en que termina'); return; }
     setSaving(true);
     try {
       const { data } = await api.post('/mantenimiento/planes', {
         nombre: `${activo.nombre} · ${chk?.nombre || 'Mantenimiento'}`.slice(0, 120), descripcion: '',
-        supervisor_id: g.supervisor_id, responsable_id: g.responsable_id, inicio: g.inicio, frecuencia: g.frecuencia,
+        supervisor_ids: g.supervisor_ids, responsable_id: g.responsable_id, inicio: g.inicio, frecuencia: g.frecuencia,
         fin_tipo: g.fin_tipo, fin_valor: g.fin_tipo === 'fecha' ? g.fin_valor : null,
         definiciones: [{
           checklist_id: g.checklist_id, activo_id: activo.id, dia_ciclo: 1, hora: g.hora, horas_plazo: Number(g.horas_plazo),
@@ -184,9 +185,9 @@ export default function ProgramarMantenimiento({ open, onOpenChange, activo, onS
                 </NativeSelect>
               </Aviso>
               <Aviso icon={TriangleAlert} rojo titulo="Si se vence o marca una falla, se avisa a" ayuda={`Además de a ${quien}`}>
-                <Buscador value={g.supervisor_id} onChange={(v) => set('supervisor_id', v)} className="h-10" testid="pg-supervisor"
+                <BuscadorVarios value={g.supervisor_ids} onChange={(v) => set('supervisor_ids', v)} testid="pg-supervisor"
                   opciones={opSupervisan} placeholder={supervisan.length ? 'Elegir…' : 'Nadie tiene Planificaciones'}
-                  vacio="Nadie con ese nombre" disabled={!supervisan.length} />
+                  agregar="Agregar otra persona…" />
               </Aviso>
             </div>
 

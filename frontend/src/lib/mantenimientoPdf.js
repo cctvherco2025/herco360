@@ -284,7 +284,7 @@ export async function generateMantTareaPdf(t, personas = {}) {
   doc.line(PAGE_W - MARGIN - 200, s.y, PAGE_W - MARGIN, s.y);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(110, 118, 130);
   doc.text(`Realizó: ${t.completada_por_nombre || responsable}`, MARGIN, s.y + 12);
-  doc.text(`Supervisó: ${personas[t.supervisor_id]?.name || ''}`, PAGE_W - MARGIN - 200, s.y + 12, { maxWidth: 200 });
+  doc.text(`Supervisó: ${(t.supervisor_ids?.length ? t.supervisor_ids : [t.supervisor_id]).map((i) => personas[i]?.name).filter(Boolean).join(', ')}`, PAGE_W - MARGIN - 200, s.y + 12, { maxWidth: 200 });
 
   s.cerrar();
   doc.save(`Mantenimiento_${t.numero}_${limpio(t.activo_codigo)}_${(t.completada_en || t.fecha || '').slice(0, 10)}.pdf`);

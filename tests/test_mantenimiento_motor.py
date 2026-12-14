@@ -111,15 +111,31 @@ def test_responsable_por_ciclo():
 
 
 def test_recupera_ciclos_tras_dias_sin_correr():
-    plan = {'inicio': '2026-10-01', 'frecuencia': 'semanal', 'ciclo_actual': 1, 'fin_tipo': 'nunca'}
+    # semanal: el ciclo que empieza dentro de los próximos 7 días ya se crea
+    plan = {'inicio': '2026-10-01', 'frecuencia': 'semanal', 'ciclo_actual': 2, 'fin_tipo': 'nunca'}
     assert m.ciclos_pendientes(plan, date(2026, 10, 1)) == []
-    assert m.ciclos_pendientes(plan, date(2026, 10, 22)) == [2, 3, 4]
+    assert m.ciclos_pendientes(plan, date(2026, 10, 22)) == [3, 4, 5]
     # con fin por ciclos no pasa del último
-    assert m.ciclos_pendientes({**plan, 'fin_tipo': 'ciclos', 'fin_valor': 3}, date(2026, 12, 1)) == [2, 3]
+    assert m.ciclos_pendientes({**plan, 'fin_tipo': 'ciclos', 'fin_valor': 3}, date(2026, 12, 1)) == [3]
     # al reanudar se saltan los atrasados
-    assert m.ciclos_pendientes({**plan, 'saltar_hasta': 3}, date(2026, 10, 22)) == [4]
-    # antes del inicio no hay nada
+    assert m.ciclos_pendientes({**plan, 'saltar_hasta': 3}, date(2026, 10, 22)) == [4, 5]
+    # lejos del inicio no hay nada
     assert m.ciclos_pendientes({**plan, 'ciclo_actual': 0, 'inicio': '2026-11-01'}, date(2026, 10, 22)) == []
+
+
+def test_ciclo_se_crea_antes_por_aviso_previo():
+    # anual que empieza el 1 jul 2027 con 1 día de aviso: se crea 8 días antes (23 jun)
+    plan = {'inicio': '2027-07-01', 'frecuencia': 'anual', 'ciclo_actual': 0, 'fin_tipo': 'nunca',
+            'definiciones': [{'id': 'd1', 'dia_ciclo': 1, 'hora': '08:00', 'aviso_previo_dias': 1}]}
+    assert m.dias_anticipo(plan) == 8
+    assert m.ciclos_pendientes(plan, date(2027, 6, 22)) == []
+    assert m.ciclos_pendientes(plan, date(2027, 6, 23)) == [1]
+    # y la tarea queda disponible un día antes de su fecha
+    ini, fin = m.rango_ciclo(date(2027, 7, 1), 'anual', None, 1)
+    assert m.tiempos_tarea(ini, fin, plan['definiciones'][0])[1] == '2027-06-30T08:00'
+    # una tarea desactivada no cuenta para el anticipo
+    plan['definiciones'].append({'id': 'd2', 'aviso_previo_dias': 20, 'activa': False})
+    assert m.dias_anticipo(plan) == 8
 
 
 def test_vista_previa():

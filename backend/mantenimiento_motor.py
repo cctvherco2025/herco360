@@ -142,11 +142,24 @@ def responsable_de_ciclo(responsables: list, n: int):
     return vigente
 
 
+DIAS_PROXIMOS = 7  # "Próximos 7 días" en Mis mantenimientos: se pueden adelantar
+
+
+def dias_anticipo(plan: dict) -> int:
+    """Días antes de su inicio en que se crea un ciclo (con sus tareas
+    programadas): el mayor aviso previo de sus tareas más la semana de
+    "Próximos". Así el aviso previo también se cumple en el primer día del
+    ciclo y el responsable ve venir la tarea."""
+    avisos = [int(d.get('aviso_previo_dias') or 0) for d in plan.get('definiciones', []) if d.get('activa', True)]
+    return max(avisos or [0]) + DIAS_PROXIMOS
+
+
 def ciclos_pendientes(plan: dict, hoy: date):
-    """Números de ciclo que faltan crear hasta hoy (en orden). Respeta el fin
-    de la planificación y `saltar_hasta` (ciclos que se saltaron al reanudar)."""
+    """Números de ciclo que faltan crear hasta hoy más el anticipo (en orden).
+    Respeta el fin de la planificación y `saltar_hasta` (ciclos que se
+    saltaron al reanudar)."""
     inicio = date.fromisoformat(plan['inicio'])
-    objetivo = ciclo_de_fecha(inicio, plan['frecuencia'], plan.get('intervalo_dias'), hoy)
+    objetivo = ciclo_de_fecha(inicio, plan['frecuencia'], plan.get('intervalo_dias'), hoy + timedelta(days=dias_anticipo(plan)))
     ult = ultimo_ciclo(inicio, plan['frecuencia'], plan.get('intervalo_dias'), plan.get('fin_tipo'), plan.get('fin_valor'))
     if ult is not None:
         objetivo = min(objetivo, ult)
