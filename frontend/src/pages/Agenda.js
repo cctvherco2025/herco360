@@ -86,7 +86,8 @@ const sinAcentos = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 export default function Agenda() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [view, setView] = useState('Semana');
+  // en el teléfono la semana no cabe: abre en el día
+  const [view, setView] = useState(() => (window.matchMedia('(max-width: 639px)').matches ? 'Día' : 'Semana'));
   const [anchor, setAnchor] = useState(new Date());
   const [activities, setActivities] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
