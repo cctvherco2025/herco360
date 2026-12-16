@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { confirmar } from '@/components/ConfirmDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import FotoPerfil from '@/components/FotoPerfil';
 import { GruposSection, GrupoDialog, GrupoPills, CrearGrupoButton } from '@/components/GruposUsuarios';
 
 const emptyForm = { name: '', email: '', password: '', departamento: RETAIL, cargo_id: '', area_id: '', sucursal: '', role: 'user', super_admin: false };
@@ -32,7 +33,7 @@ function DeptoBadge({ depto, deptos }) {
 }
 
 export default function Usuarios() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const isAdmin = user?.role === 'admin';
   const superAdmin = esSuperAdmin(user);
   // aprueban, crean y editan: el super admin a todos; un admin, a su
@@ -317,6 +318,16 @@ export default function Usuarios() {
             <DialogTitle className="font-heading text-xl">{editing ? 'Editar usuario' : 'Crear usuario'}</DialogTitle>
           </DialogHeader>
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 pb-4 space-y-4">
+            {editing && (
+              <div className="flex items-center gap-3 rounded-xl border bg-muted/30 p-3" data-testid="user-form-foto">
+                <Avatar className="h-14 w-14 border"><AvatarImage src={editing.avatar_url} /><AvatarFallback>{editing.name?.[0]}</AvatarFallback></Avatar>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Foto de perfil</p>
+                  <FotoPerfil className="mt-1.5" avatarUrl={editing.avatar_url} usuarioId={editing.id}
+                    onCambio={(url) => { setEditing((e) => ({ ...e, avatar_url: url })); load(); if (editing.id === user?.id) refreshUser(); }} />
+                </div>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label>Nombre completo</Label>
               <Input value={form.name} onChange={(e) => setF('name', e.target.value)} placeholder="Nombre" className="h-11" data-testid="user-form-name" />

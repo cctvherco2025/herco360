@@ -12,6 +12,7 @@ from seed import (seed_if_needed, migrate_activity_colors, seed_inventory, boots
 import routes_auth, routes_users, routes_activities, routes_rooms, routes_notifications, routes_dashboard, routes_inventory, routes_reports, routes_public, routes_vacations, routes_push, routes_cams, routes_formulario, routes_rutina, routes_formularios_custom, routes_diagnostico, routes_groups, routes_guardias, routes_recorridos, routes_etiquetas, routes_activos, mantenimiento, mantenimiento_reportes
 import promo_tareas
 import temporada
+import avatares
 import organizacion
 import permisos
 import acceso
@@ -108,6 +109,7 @@ api_router.include_router(planogramas.router)
 api_router.include_router(bitacora.router)
 api_router.include_router(eccp.router)
 api_router.include_router(temporada.router)
+api_router.include_router(avatares.router)
 
 app.include_router(api_router)
 

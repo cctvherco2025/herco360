@@ -4,6 +4,7 @@ import { User as UserIcon, Palette, Save, Moon, Sun, Shield, Bell, BellRing, Bel
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import FotoPerfil from '@/components/FotoPerfil';
 import { useTheme } from '@/context/ThemeContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -199,6 +200,7 @@ export default function Configuracion() {
                 <p className="font-heading text-xl font-semibold">{user?.name}</p>
                 <p className="text-sm text-muted-foreground">{user?.email}</p>
                 {user?.role === 'admin' && <span className="inline-flex items-center gap-1 mt-1 rounded-full bg-[rgba(30,57,94,0.1)] text-[#1e395e] dark:text-[#3cbef6] text-[11px] font-semibold px-2 py-0.5"><Shield className="h-3 w-3" /> Administrador</span>}
+                <FotoPerfil className="mt-2.5" avatarUrl={user?.avatar_url} onCambio={() => refreshUser()} />
               </div>
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
