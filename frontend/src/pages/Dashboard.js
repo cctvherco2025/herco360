@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CalendarDays, Plus, ChevronLeft, ChevronRight, Percent, ListChecks, Check, ClipboardList, Palmtree, PenLine } from 'lucide-react';
+import { CalendarDays, Plus, ChevronLeft, ChevronRight, Percent, ListChecks, Check, ClipboardList, Palmtree, PenLine, ChevronDown, Wrench } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { greetingEs, capitalize, ymd, fmtHora, DIAS, MESES } from '@/lib/time';
@@ -18,7 +18,7 @@ import { ESTADO_TAREA, estadoVisible } from '@/components/promociones/PromoRevis
 import { PlazoChip } from '@/lib/promoPlazos';
 import { PrioridadTarea, FechaLimite } from '@/pages/Tareas';
 import { cuandoVence } from '@/lib/formularios';
-import { Arbolito, Nieve, SaludoNavidad, useNavidad } from '@/components/Navidad';
+import { Arbolito, Nieve, SaludoNavidad, Luces, useNavidad } from '@/components/Navidad';
 
 // Promociones del mes en Inicio: al coordinador de tienda, lo que falta por
 // contestar y lo que ya contestó; al jefe y al gerente de tienda (revisan),
@@ -191,19 +191,20 @@ const faltaTexto = (m) => {
 // Tira de la semana: arriba el rango y las flechas; cada día con su número en
 // un círculo (azul el elegido, naranja hoy) y un puntito por actividad, hasta
 // 3 (rojo si vence algo). Al tocarlo, abajo se ve ese día.
-function TiraSemana({ lunes, dia, onDia, onMover, cosasDe }) {
+function TiraSemana({ lunes, dia, onDia, onMover, cosasDe, enTarjeta = false }) {
   const hoy = ymd(new Date());
   const flecha = 'grid h-8 w-8 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground';
+  const flechaLimpia = 'grid h-9 w-9 place-items-center rounded-full text-foreground hover:bg-muted';
   return (
-    <div className="space-y-2.5" data-testid="inicio-semana">
+    <div className={enTarjeta ? 'rounded-[20px] border bg-card p-4 pb-3 shadow-card space-y-3' : 'space-y-2.5'} data-testid="inicio-semana">
       <div className="flex items-center justify-between gap-2">
         <span className="font-heading text-[15px] font-semibold">{rangoSemana(lunes)}</span>
         <div className="flex gap-1.5">
-          <button onClick={() => onMover(-1)} aria-label="Semana anterior" className={flecha}><ChevronLeft className="h-4 w-4" /></button>
-          <button onClick={() => onMover(1)} aria-label="Semana siguiente" className={flecha}><ChevronRight className="h-4 w-4" /></button>
+          <button onClick={() => onMover(-1)} aria-label="Semana anterior" className={enTarjeta ? flechaLimpia : flecha}><ChevronLeft className={enTarjeta ? 'h-5 w-5' : 'h-4 w-4'} /></button>
+          <button onClick={() => onMover(1)} aria-label="Semana siguiente" className={enTarjeta ? flechaLimpia : flecha}><ChevronRight className={enTarjeta ? 'h-5 w-5' : 'h-4 w-4'} /></button>
         </div>
       </div>
-      <div className="grid grid-cols-7 rounded-[20px] border bg-card px-2 py-3 shadow-card">
+      <div className={enTarjeta ? 'grid grid-cols-7' : 'grid grid-cols-7 rounded-[20px] border bg-card px-2 py-3 shadow-card'}>
         {Array.from({ length: 7 }, (_, i) => {
           const d = addDays(lunes, i); const ds = ymd(d);
           const { puntos, total } = cosasDe(ds);
@@ -293,6 +294,106 @@ function CuadroVacaciones({ vacas, lunes }) {
   );
 }
 
+// ── Inicio en el teléfono ───────────────────────────────────────────────────
+
+// "9:00 p. m." -> ["9:00", "p.m."]; en 24 h solo la hora.
+const horaPartida = (h) => {
+  const [n, ...r] = fmtHora(h).split(' ');
+  return [n, r.join('').replace(/\s/g, '')];
+};
+const iniciales = (n) => (n || '').split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+// "4 vacaciones · 2 permisos · 1 incapacidad"
+const resumenTipos = (lista) => {
+  const c = {};
+  lista.forEach((v) => { const t = (v.type || 'Vacaciones').toLowerCase(); c[t] = (c[t] || 0) + 1; });
+  const plural = (t, n) => (n === 1 || t.endsWith('s') ? t : (/[aeiou]$/.test(t) ? `${t}s` : `${t}es`));
+  return Object.entries(c).map(([t, n]) => `${n} ${plural(t, n)}`).join(' · ');
+};
+
+// Quién del equipo falta el día elegido (vacaciones, permisos, incapacidades):
+// avatares con iniciales y, al tocar, la lista.
+function TarjetaAusentes({ lista, esHoy, dia }) {
+  const navigate = useNavigate();
+  const [abierta, setAbierta] = useState(false);
+  if (!lista.length) return null;
+  const cuando = esHoy ? 'hoy' : `el ${DIAS[dia.getDay()]} ${dia.getDate()}`;
+  return (
+    <section className="rounded-[20px] border bg-card shadow-card" data-testid="inicio-ausentes">
+      <button type="button" onClick={() => setAbierta((x) => !x)} aria-expanded={abierta}
+        className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+        <span className="flex shrink-0 -space-x-2">
+          {lista.slice(0, 3).map((v) => (
+            <span key={v.id} className="grid h-9 w-9 place-items-center rounded-full border-2 border-card bg-[#fde9d3] text-[11px] font-semibold text-[#9a5a12] dark:bg-[#4a2f12] dark:text-[#f5b56b]">{iniciales(v.user_name)}</span>
+          ))}
+          {lista.length > 3 && (
+            <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-card bg-muted text-[11px] font-semibold text-muted-foreground">+{lista.length - 3}</span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-heading text-[15px] font-semibold">{lista.length} {lista.length === 1 ? 'ausente' : 'ausentes'} {cuando}</span>
+          <span className="block truncate text-[13px] text-muted-foreground">{resumenTipos(lista)}</span>
+        </span>
+        <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${abierta ? 'rotate-180' : ''}`} />
+      </button>
+      {abierta && (
+        <ul className="space-y-2 border-t px-4 py-3">
+          {lista.map((v) => (
+            <li key={v.id}>
+              <button type="button" onClick={() => navigate('/vacaciones')} className="flex w-full items-center gap-2 text-left text-sm">
+                <span className="min-w-0 flex-1 truncate">{(v.user_name || '').split(' ').slice(0, 2).join(' ')}</span>
+                <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                  {v.type || 'Vacaciones'} · {rangoCortoCal({ date: v.start_date, end_date: v.end_date })}{v.status === 'pending' ? ' · por aprobar' : ''}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// Vista Lista del día: lo de todo el día primero, luego por hora; las tareas
+// y los vencimientos con su color.
+function ListaDia({ evs, ds, tareas, vences, onEvento, onTarea, onVence, isDark }) {
+  const filas = [
+    ...evs.map((a) => {
+      const largo = esVariosDias(a) || a.all_day;
+      return {
+        id: `a-${a.id}-${a.date}`, orden: largo ? '00:00' : a.start_time, color: a.mant ? '#7c3aed' : (a.color || catStyle(a.category, isDark).solid),
+        hora: largo ? 'Todo el día' : fmtHora(a.start_time), fin: largo ? (esVariosDias(a) ? rangoCortoCal(a) : '') : fmtHora(a.end_time),
+        titulo: (a.title || '').trim(), mant: a.mant, onClick: () => onEvento(a),
+      };
+    }),
+    ...tareas.filter((t) => t.fecha_limite === ds).map((t) => ({
+      id: `t-${t.id}`, orden: '23:58', color: t.vencida ? '#dc2626' : '#ec9032', hora: 'Tarea', fin: t.estado === 'cerrada' ? 'terminada' : 'fecha límite', titulo: t.titulo, onClick: () => onTarea(t),
+    })),
+    ...vences.map((v) => ({ id: v.id, orden: v.hora || '23:59', color: '#dc2626', hora: v.hora ? fmtHora(v.hora) : 'Hoy', fin: 'vence', titulo: v.texto, onClick: () => onVence(v) })),
+  ].sort((a, b) => a.orden.localeCompare(b.orden));
+  if (!filas.length) {
+    return <p className="rounded-[20px] border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-card">No hay actividades este día</p>;
+  }
+  return (
+    <ul className="divide-y rounded-[20px] border bg-card shadow-card" data-testid="inicio-lista">
+      {filas.map((f) => (
+        <li key={f.id}>
+          <button type="button" onClick={f.onClick} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+            <span className="w-[74px] shrink-0">
+              <span className="block text-[13px] font-semibold tabular-nums">{f.hora}</span>
+              {f.fin && <span className="block text-[11.5px] text-muted-foreground tabular-nums">{f.fin}</span>}
+            </span>
+            <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: f.color }} />
+            <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium">
+              {f.mant && <Wrench className="mr-1 inline h-3.5 w-3.5 text-[#7c3aed]" />}{f.titulo}
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // Lo que tiene fecha y hora para entregar o revisar: formularios y promociones.
 function vencimientosDe(forms, promos) {
   const out = [];
@@ -340,6 +441,14 @@ export default function Dashboard() {
   const [ficha, setFicha] = useState(null);
   const [conteoNotas, setConteoNotas] = useState({});
   const [pc, setPc] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  // en el teléfono el Inicio tiene su propio acomodo (tarjetas, Lista / Horario y botón +)
+  const [movil, setMovil] = useState(() => window.matchMedia('(max-width: 639px)').matches);
+  useEffect(() => {
+    const m = window.matchMedia('(max-width: 639px)'); const f = () => setMovil(m.matches);
+    m.addEventListener('change', f); return () => m.removeEventListener('change', f);
+  }, []);
+  const [vistaDia, setVistaDia] = useState(() => localStorage.getItem('herco_inicio_vista') || 'horario');
+  const cambiarVista = (v) => { setVistaDia(v); localStorage.setItem('herco_inicio_vista', v); };
   useEffect(() => {
     const m = window.matchMedia('(min-width: 1024px)'); const f = () => setPc(m.matches);
     m.addEventListener('change', f); return () => m.removeEventListener('change', f);
@@ -410,6 +519,101 @@ export default function Dashboard() {
   const esHoy = ds === hoyDs;
   const delDia = enCalendario.filter((a) => ocupaDia(a, ds)).length;
   const vencesDia = vences.filter((v) => v.fecha === ds);
+
+  const modales = (
+    <>
+      <ActivityModal open={modalOpen} onOpenChange={setModalOpen} activity={editing} defaultDate={pendingDate} defaultTime={pendingTime} onSaved={load} />
+      <Tour tour={tourNotas} pasos={pasosNotas} />
+      <FichaActividad ev={ficha?.ev} foco={ficha?.foco} pc={pc} onClose={() => setFicha(null)} onEditar={editar} onCambio={recargarNotas} />
+      <MantResumen m={mantSel} ahora={mants.ahora} onClose={() => setMantSel(null)} onIr={(m) => { setMantSel(null); navigate(rutaMant(m)); }} />
+    </>
+  );
+
+  if (movil && conAgenda) {
+    const ausentesDia = vacas.filter((v) => v.user_id !== user?.id && v.start_date <= ds && ds <= v.end_date);
+    const evsDia = enCalendario.filter((a) => ocupaDia(a, ds));
+    const [hNum, hSuf] = destacada ? horaPartida(destacada.start_time) : ['', ''];
+    const tituloDia = esHoy ? `Hoy, ${DIAS[dia.getDay()]} ${dia.getDate()}` : capitalize(`${DIAS[dia.getDay()]} ${dia.getDate()} de ${MESES[dia.getMonth()]}`);
+    const segm = (v) => `h-9 rounded-[10px] px-3.5 text-sm font-medium transition-colors ${vistaDia === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`;
+    return (
+      <div className="space-y-3.5 pb-24 pt-1" data-testid="inicio-movil">
+        <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
+          className={`relative isolate overflow-hidden rounded-[22px] border bg-card px-5 pb-5 shadow-card ${navidad ? 'pt-8' : 'pt-5'}`}>
+          {navidad && <Nieve copos={8} />}
+          {navidad && <Luces />}
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{DIAS[ahoraD.getDay()]} {ahoraD.getDate()} de {MESES[ahoraD.getMonth()]}</p>
+              <h1 className="font-heading text-[28px] font-semibold leading-[1.15] text-foreground">{greetingEs()},<br />{user?.name?.split(' ')[0]}</h1>
+            </div>
+            {navidad && <Arbolito className="h-[92px] w-[70px] shrink-0" />}
+          </div>
+          {navidad && <SaludoNavidad className="mt-4 text-[13px]" />}
+        </motion.section>
+
+        {destacada && (
+          <div className="flex items-center gap-3 rounded-[20px] border bg-card p-3 shadow-card">
+            <button type="button" onClick={() => openEvent(destacada)} data-testid="inicio-proxima" className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <span className="grid h-[60px] w-[66px] shrink-0 place-content-center rounded-[14px] bg-[rgba(0,165,223,0.12)] text-center text-[#1e395e] dark:text-[#3cbef6]">
+                <span className="font-heading text-[19px] font-semibold leading-none tabular-nums">{hNum}</span>
+                {hSuf && <span className="mt-1 text-[11px] font-medium leading-none">{hSuf}</span>}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[12.5px] text-muted-foreground">
+                  {enCurso ? <>Ahora · <span className="font-semibold text-[#c2410c] dark:text-[#f5b56b]">hasta las {fmtHora(enCurso.end_time)}</span></>
+                    : <>Tu próxima actividad · <span className="font-semibold text-[#c2410c] dark:text-[#f5b56b]">{faltaTexto(faltan)}</span></>}
+                </span>
+                <span className="block truncate font-heading text-[16px] font-semibold">{destacada.title.trim()}</span>
+              </span>
+            </button>
+            {!destacada.mant && (
+              <button type="button" onClick={() => openEvent(destacada, true)} aria-label={`Tomar nota en ${destacada.title.trim()}`} data-testid="inicio-proxima-nota" data-tour="inicio-nota"
+                className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-[14px] bg-[rgba(236,144,50,0.14)] px-4 text-[15px] font-semibold text-[#c2410c] dark:text-[#f5b56b]">
+                <PenLine className="h-4 w-4" />Nota
+              </button>
+            )}
+          </div>
+        )}
+
+        <TiraSemana enTarjeta lunes={lunes} dia={dia} onDia={setDia} onMover={(n) => setDia(addDays(dia, n * 7))} cosasDe={cosasDe} />
+
+        {canAccessVacaciones(user) && <TarjetaAusentes lista={ausentesDia} esHoy={esHoy} dia={dia} />}
+
+        <div className="flex items-end justify-between gap-3 px-1 pt-1.5">
+          <div className="min-w-0">
+            <h2 className="font-heading text-[20px] font-semibold leading-tight">{tituloDia}</h2>
+            <p className="text-[13px] text-muted-foreground">
+              {delDia} {delDia === 1 ? 'actividad' : 'actividades'}{vencesDia.length ? ` · ${vencesDia.length} ${vencesDia.length === 1 ? 'vencimiento' : 'vencimientos'}` : ''}
+              {!esHoy && <button onClick={() => setDia(new Date())} className="ml-2 font-medium text-[#00a5df]">Ir a hoy</button>}
+            </p>
+          </div>
+          <div className="flex shrink-0 rounded-[12px] bg-muted p-1" role="tablist" data-testid="inicio-vista">
+            <button type="button" role="tab" aria-selected={vistaDia === 'lista'} onClick={() => cambiarVista('lista')} className={segm('lista')}>Lista</button>
+            <button type="button" role="tab" aria-selected={vistaDia === 'horario'} onClick={() => cambiarVista('horario')} className={segm('horario')}>Horario</button>
+          </div>
+        </div>
+
+        <div data-tour="inicio-agenda" data-testid="dashboard-today-activities-card">
+          {vistaDia === 'lista' ? (
+            <ListaDia evs={evsDia} ds={ds} tareas={tareas} vences={vencesDia} isDark={isDark}
+              onEvento={openEvent} onTarea={(t) => navigate(`/tareas/${t.id}`)} onVence={(v) => navigate(v.ruta)} />
+          ) : (
+            <div className="rounded-[20px] border bg-card p-3 shadow-card">
+              <DayView anchor={dia} activities={enCalendario} onEventClick={openEvent} onSlotClick={(d, t) => openNew(d, t)} onNuevoEnDia={(d) => openNew(d)}
+                tareas={tareas} onTareaClick={(t) => navigate(`/tareas/${t.id}`)}
+                vencimientos={vencesDia.map((v) => ({ ...v, onClick: () => navigate(v.ruta) }))} marcarAhora />
+            </div>
+          )}
+        </div>
+
+        <button type="button" onClick={() => openNew(ymd(dia))} aria-label="Nueva actividad" data-testid="dashboard-new-activity"
+          className="fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-[18px] bg-[#1e395e] text-white shadow-[0_10px_24px_rgba(30,57,94,0.35)] active:scale-95 dark:bg-[#3cbef6] dark:text-[#0a1220]">
+          <Plus className="h-6 w-6" />
+        </button>
+        {modales}
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-[1320px] mx-auto pt-2 space-y-6">
@@ -487,10 +691,7 @@ export default function Dashboard() {
         </>
       )}
 
-      <ActivityModal open={modalOpen} onOpenChange={setModalOpen} activity={editing} defaultDate={pendingDate} defaultTime={pendingTime} onSaved={load} />
-      <Tour tour={tourNotas} pasos={pasosNotas} />
-      <FichaActividad ev={ficha?.ev} foco={ficha?.foco} pc={pc} onClose={() => setFicha(null)} onEditar={editar} onCambio={recargarNotas} />
-      <MantResumen m={mantSel} ahora={mants.ahora} onClose={() => setMantSel(null)} onIr={(m) => { setMantSel(null); navigate(rutaMant(m)); }} />
+      {modales}
     </div>
   );
 }

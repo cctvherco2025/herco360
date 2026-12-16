@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { Snowflake } from 'lucide-react';
 import api from '@/lib/api';
 
@@ -127,16 +127,59 @@ export function Arbolito({ className = 'h-[84px] w-[64px]' }) {
   );
 }
 
-// Gorrito de Santa que se asienta sobre la parte de arriba del avatar (el padre
-// necesita `relative`): ala blanca ancha, cono caído hacia un lado y borla colgando.
-export function Gorrito({ className = '-left-[2px] -top-[13px] h-[24px] w-[36px]' }) {
+// Gorrito de Santa sentado arriba del avatar (el padre necesita `relative`):
+// copa roja con volumen que cae hacia la derecha, ala de piel esponjosa y
+// borla de pompón (el estilo del Inicio del teléfono).
+export function Gorrito({ className = 'left-1/2 -top-[21px] h-[30px] w-[40px] -translate-x-1/2' }) {
+  const id = useId().replace(/:/g, '');
+  const piel = [6.5, 10.8, 15.1, 19.4, 23.7, 28, 32.3];
   return (
-    <svg viewBox="0 0 36 24" className={`pointer-events-none absolute z-10 rotate-[-8deg] ${className}`} aria-hidden="true" data-testid="navidad-gorrito"
-      style={{ filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.18))' }}>
-      <path d="M5 17 C6 8 11 3.5 18 3.5 C25 3.5 30 7 31.5 15 L28 14.2 C27 11 25 9.6 22.6 10 C25 12 27 14.5 28 17 Z" fill="#dc2626" />
-      <path d="M22.6 10 C25 12 27 14.5 28 17 L24 17 C23.6 14.6 23.2 12.2 22.6 10 Z" fill="#b91c1c" />
-      <rect x="2.5" y="15.5" width="27" height="6.5" rx="3.25" fill="#fff" />
-      <circle cx="31.5" cy="16.8" r="3.3" fill="#fff" />
+    <svg viewBox="0 0 40 30" className={`pointer-events-none absolute z-10 ${className}`} aria-hidden="true" data-testid="navidad-gorrito"
+      style={{ filter: 'drop-shadow(0 1.5px 1.5px rgba(0,0,0,.22))' }}>
+      <defs>
+        <linearGradient id={`${id}r`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f43f3f" /><stop offset=".55" stopColor="#dc2626" /><stop offset="1" stopColor="#991b1b" />
+        </linearGradient>
+        <radialGradient id={`${id}b`} cx=".38" cy=".32" r=".75">
+          <stop offset="0" stopColor="#ffffff" /><stop offset=".7" stopColor="#f8fafc" /><stop offset="1" stopColor="#d9e1ea" />
+        </radialGradient>
+      </defs>
+      {/* copa: sube redonda y la punta cae a la derecha */}
+      <path d="M7 22 C6.5 12 13 4.6 21 4.6 C28.4 4.6 33.4 8.8 35.6 15.4 C34 14.4 32.2 14.2 30.8 15 C31.6 17.2 32 19.6 32 22 Z" fill={`url(#${id}r)`} />
+      {/* pliegue de la punta y brillo del lado izquierdo */}
+      <path d="M30.8 15 C29.4 11.6 26.6 9 23 8.4 C26.8 11 28.6 15.8 28.8 22 L32 22 C32 19.6 31.6 17.2 30.8 15 Z" fill="#7f1d1d" opacity=".38" />
+      <path d="M10.5 18.5 C11 12.5 14.5 8.6 19.5 7.6" stroke="#fff" strokeOpacity=".35" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+      {/* ala de piel esponjosa */}
+      <rect x="4" y="19.6" width="32" height="7.4" rx="3.7" fill={`url(#${id}b)`} />
+      {piel.map((x, n) => <circle key={n} cx={x} cy={n % 2 ? 20.5 : 21} r="2.3" fill="#fff" />)}
+      <path d="M7 25.6 Q20 27.4 33 25.6" stroke="#cbd5e1" strokeWidth=".9" strokeLinecap="round" fill="none" />
+      {/* borla */}
+      <circle cx="35.4" cy="16" r="3.9" fill={`url(#${id}b)`} />
+      <circle cx="34.2" cy="14.8" r="1.3" fill="#fff" />
+    </svg>
+  );
+}
+
+// Hilera de luces colgando de un cable ondulado, para el borde de arriba de una
+// tarjeta (el padre necesita `relative overflow-hidden`).
+export function Luces({ focos = 9 }) {
+  const colores = ['#dc2626', '#f5b301', '#16a34a', '#00a5df'];
+  const ancho = 360;
+  const paso = ancho / focos;
+  const cable = Array.from({ length: focos }, (_, i) => `Q ${paso * i + paso / 2} 9 ${paso * (i + 1)} 3`).join(' ');
+  return (
+    <svg viewBox={`0 0 ${ancho} 24`} preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 h-6 w-full" aria-hidden="true" data-testid="navidad-luces">
+      <Estilos />
+      <path d={`M 0 3 ${cable}`} stroke="#94a3b8" strokeWidth="1.4" fill="none" vectorEffect="non-scaling-stroke" />
+      {Array.from({ length: focos }, (_, i) => {
+        const x = paso * i + paso / 2;
+        return (
+          <g key={i}>
+            <rect x={x - 2} y="6.5" width="4" height="3" rx="0.8" fill="#64748b" />
+            <ellipse cx={x} cy="14" rx="3.6" ry="5" fill={colores[i % 4]} className="herco-luz" style={{ animationDelay: `${(i % 4) * 0.4}s` }} />
+          </g>
+        );
+      })}
     </svg>
   );
 }

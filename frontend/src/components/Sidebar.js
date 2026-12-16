@@ -317,7 +317,7 @@ function SidebarContent({ onNavigate }) {
       <div className="border-t p-3">
         <div className="flex items-center gap-3 rounded-xl p-2">
           <span className="relative shrink-0">
-            {navidad && <Gorrito className="-left-[2px] -top-[14px] h-[26px] w-[40px]" />}
+            {navidad && <Gorrito className="left-1/2 -top-[23px] h-[32px] w-[43px] -translate-x-1/2" />}
             <Avatar className="h-9 w-9 border">
               <AvatarImage src={user?.avatar_url} alt={user?.name} />
               <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
