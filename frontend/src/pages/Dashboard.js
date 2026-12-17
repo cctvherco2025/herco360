@@ -5,7 +5,7 @@ import { CalendarDays, Plus, ChevronLeft, ChevronRight, Percent, ListChecks, Che
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { greetingEs, capitalize, ymd, fmtHora, DIAS, MESES } from '@/lib/time';
-import { catStyle, puedeVerTickets, puede, canAccessVacaciones } from '@/lib/constants';
+import { catStyle, puedeVerTickets, puede, canAccessVacaciones, puedeVerTareas } from '@/lib/constants';
 import ActivityModal from '@/components/ActivityModal';
 import FichaActividad, { claveNotas } from '@/components/FichaActividad';
 import Tour, { useTour } from '@/components/Tour';
@@ -394,6 +394,141 @@ function ListaDia({ evs, ds, tareas, vences, onEvento, onTarea, onVence, isDark 
   );
 }
 
+// ── Inicio en la computadora ────────────────────────────────────────────────
+
+const TIPO_COLOR = {
+  vacaciones: 'bg-[rgba(236,144,50,0.14)] text-[#c2410c] dark:text-[#f5b56b]',
+  permiso: 'bg-[rgba(124,58,237,0.12)] text-[#6d28d9] dark:text-[#c4b5fd]',
+  incapacidad: 'bg-[rgba(220,38,38,0.1)] text-[#b91c1c] dark:text-[#fca5a5]',
+};
+
+// Semana en cuadros: cada día con hasta 2 actividades y cuántos faltan.
+function SemanaCuadros({ lunes, dia, onDia, onMover, evsDe, ausentesDe, onAgenda }) {
+  const hoy = ymd(new Date());
+  const flecha = 'grid h-9 w-9 place-items-center rounded-full text-foreground hover:bg-muted';
+  return (
+    <section className="min-w-0 rounded-[20px] border bg-card p-5 shadow-card" data-testid="inicio-semana">
+      <div className="mb-4 flex items-center gap-2">
+        <h2 className="flex-1 font-heading text-[18px] font-semibold">{rangoSemana(lunes)}</h2>
+        <button onClick={() => onMover(-1)} aria-label="Semana anterior" className={flecha}><ChevronLeft className="h-5 w-5" /></button>
+        <button onClick={() => onMover(1)} aria-label="Semana siguiente" className={flecha}><ChevronRight className="h-5 w-5" /></button>
+        <button onClick={onAgenda} className="ml-2 text-sm font-semibold text-[#1e395e] hover:underline dark:text-[#3cbef6]">Abrir agenda</button>
+      </div>
+      <div className="grid grid-cols-7 gap-2">
+        {Array.from({ length: 7 }, (_, i) => {
+          const d = addDays(lunes, i); const ds = ymd(d);
+          const sel = ds === ymd(dia); const esHoy = ds === hoy;
+          const evs = evsDe(ds); const faltan = ausentesDe(ds);
+          return (
+            <button key={ds} onClick={() => onDia(d)} aria-pressed={sel} data-testid="inicio-dia"
+              aria-label={`${DIAS[d.getDay()]} ${d.getDate()}, ${evs.length ? `${evs.length} ${evs.length === 1 ? 'actividad' : 'actividades'}` : 'libre'}`}
+              className={`flex min-h-[96px] min-w-0 flex-col rounded-[14px] border p-2 xl:min-h-[132px] xl:p-2.5 text-left transition-colors ${sel ? 'border-transparent bg-[#1e395e] text-white dark:bg-[#3cbef6] dark:text-[#0a1220]' : 'bg-card hover:bg-muted/50'}`}>
+              <span className={`truncate text-[11px] xl:text-[12px] font-semibold uppercase tracking-[0.04em] ${sel ? '' : esHoy ? 'text-[#ec9032]' : 'text-muted-foreground'}`}>{esHoy ? 'Hoy' : DIA_CORTO[d.getDay()]}</span>
+              <span className="font-heading text-[20px] font-semibold leading-tight tabular-nums xl:text-[22px]">{d.getDate()}</span>
+              <span className="mt-2 flex h-1.5 gap-[3px] xl:hidden">
+                {evs.slice(0, 3).map((a) => <i key={`${a.id}-${a.date}`} className={`h-[5px] w-[5px] rounded-full ${sel ? 'bg-white' : 'bg-[#00a5df]'}`} />)}
+              </span>
+              <span className="mt-1.5 hidden min-w-0 flex-col gap-1 xl:flex">
+                {evs.slice(0, 2).map((a) => (
+                  <span key={`${a.id}-${a.date}`} className={`truncate rounded-[6px] px-1.5 py-[3px] text-[11.5px] font-medium ${sel ? 'bg-white/15' : 'bg-[rgba(0,165,223,0.12)] text-[#1e395e] dark:text-[#3cbef6]'}`}>{(a.title || '').trim()}</span>
+                ))}
+                {evs.length > 2 && <span className={`text-[11px] font-medium ${sel ? 'opacity-80' : 'text-muted-foreground'}`}>+{evs.length - 2} más</span>}
+              </span>
+              {faltan > 0 && (
+                <span title={`${faltan} ${faltan === 1 ? 'ausente' : 'ausentes'}`}
+                  className={`mt-auto inline-flex items-center gap-1 whitespace-nowrap pt-1.5 text-[12px] font-semibold ${sel ? '' : 'text-[#c2410c] dark:text-[#f5b56b]'}`}>
+                  <Palmtree className="h-3.5 w-3.5 shrink-0" />{faltan}<span className="hidden 2xl:inline">{faltan === 1 ? ' ausente' : ' ausentes'}</span>
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// La actividad de ahora (con su avance) o la próxima, con el botón para tomar nota.
+function TarjetaAhora({ ev, enCurso, faltan, onAbrir, onNota }) {
+  const ahora = new Date(); const m = ahora.getHours() * 60 + ahora.getMinutes();
+  const avance = enCurso ? Math.min(100, Math.max(0, ((m - minDeHora(ev.start_time)) / Math.max(1, minDeHora(ev.end_time) - minDeHora(ev.start_time))) * 100)) : 0;
+  return (
+    <section className="rounded-[20px] border border-l-4 border-l-[#00a5df] bg-card p-5 shadow-card" data-testid="inicio-ahora">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(0,165,223,0.12)] px-2.5 py-1 text-[13px] font-semibold text-[#0077a8] dark:text-[#3cbef6]">
+          <span className={`h-2 w-2 rounded-full bg-[#00a5df] ${enCurso ? 'animate-pulse' : ''}`} />{enCurso ? 'Ahora' : 'Próxima'}
+        </span>
+        <span className="text-[13px] font-semibold text-[#c2410c] dark:text-[#f5b56b]">{enCurso ? `hasta las ${fmtHora(ev.end_time)}` : faltaTexto(faltan)}</span>
+      </div>
+      <button type="button" onClick={onAbrir} data-testid="inicio-proxima" className="mt-3 block w-full text-left">
+        <span className="block truncate font-heading text-[20px] font-semibold">{ev.title.trim()}</span>
+        <span className="mt-1 block text-sm text-muted-foreground">{fmtHora(ev.start_time)} – {fmtHora(ev.end_time)}</span>
+      </button>
+      {enCurso && <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-[#0089c2]" style={{ width: `${avance}%` }} /></div>}
+      {!ev.mant && (
+        <button type="button" onClick={onNota} aria-label={`Tomar nota en ${ev.title.trim()}`} data-testid="inicio-proxima-nota" data-tour="inicio-nota"
+          className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[rgba(236,144,50,0.14)] text-[15px] font-semibold text-[#c2410c] hover:bg-[rgba(236,144,50,0.22)] dark:text-[#f5b56b]">
+          <PenLine className="h-4 w-4" />Tomar nota
+        </button>
+      )}
+    </section>
+  );
+}
+
+// Quién falta el día elegido, con su tipo; y lo que espera su aprobación.
+function AusentesInicio({ lista, esHoy, dia }) {
+  const navigate = useNavigate();
+  const [porAprobar, setPorAprobar] = useState([]);
+  useEffect(() => { api.get('/vacations/to-review').then(({ data }) => setPorAprobar(data)).catch(() => {}); }, []);
+  const cuando = esHoy ? 'hoy' : `el ${DIAS[dia.getDay()]} ${dia.getDate()}`;
+  return (
+    <section className="rounded-[20px] border bg-card p-5 shadow-card" data-testid="inicio-ausentes">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-heading text-[17px] font-semibold">{lista.length ? `${lista.length} ${lista.length === 1 ? 'ausente' : 'ausentes'} ${cuando}` : `Nadie falta ${cuando}`}</h2>
+          {lista.length > 0 && <p className="text-[13px] text-muted-foreground">{resumenTipos(lista)}</p>}
+        </div>
+        <button onClick={() => navigate('/vacaciones')} className="shrink-0 pt-0.5 text-sm font-semibold text-[#1e395e] hover:underline dark:text-[#3cbef6]">Ver todas</button>
+      </div>
+      {porAprobar.length > 0 && (
+        <button onClick={() => navigate('/vacaciones')} className="mt-3 flex w-full items-center gap-2 rounded-xl border border-[#ec9032]/50 bg-[rgba(236,144,50,0.07)] px-3 py-2 text-left text-sm" data-testid="inicio-vacaciones-aprobar">
+          <span className="min-w-0 flex-1 truncate font-medium">{porAprobar.length} {porAprobar.length === 1 ? 'solicitud' : 'solicitudes'} por aprobar</span>
+          <span className="shrink-0 text-xs font-semibold text-[#ec9032]">Revisar</span>
+        </button>
+      )}
+      {lista.length > 0 && (
+        <ul className="mt-2 max-h-[372px] divide-y overflow-y-auto">
+          {lista.map((v) => {
+            const t = (v.type || 'Vacaciones');
+            return (
+              <li key={v.id} className="flex items-center gap-3 py-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#fde9d3] text-[11px] font-semibold text-[#9a5a12] dark:bg-[#4a2f12] dark:text-[#f5b56b]">{iniciales(v.user_name)}</span>
+                <span className="min-w-0 flex-1 truncate text-[15px]">{(v.user_name || '').split(' ').slice(0, 2).join(' ')}</span>
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold ${TIPO_COLOR[t.toLowerCase()] || TIPO_COLOR.vacaciones}`}>{t}{v.status === 'pending' ? ' · por aprobar' : ''}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// Lo que viene el día siguiente, para no sorprenderse.
+function TarjetaManana({ dia, evs, ausentes, esHoy, onClick }) {
+  const partes = [evs ? `${evs} ${evs === 1 ? 'actividad' : 'actividades'}` : 'Sin actividades'];
+  if (ausentes) partes.push(`${ausentes} ${ausentes === 1 ? 'ausente' : 'ausentes'}`);
+  return (
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 rounded-[20px] border bg-card px-5 py-4 text-left shadow-card hover:bg-muted/40" data-testid="inicio-manana">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{esHoy ? 'Mañana · ' : ''}{DIA_CORTO[dia.getDay()]} {dia.getDate()}</span>
+        <span className="block font-heading text-[16px] font-semibold">{partes.join(' · ')}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+    </button>
+  );
+}
+
 // Lo que tiene fecha y hora para entregar o revisar: formularios y promociones.
 function vencimientosDe(forms, promos) {
   const out = [];
@@ -433,6 +568,12 @@ export default function Dashboard() {
   const [forms, setForms] = useState(null);
   const [promos, setPromos] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [contTareas, setContTareas] = useState(null);
+  const [contForms, setContForms] = useState(null);
+  useEffect(() => {
+    if (puedeVerTareas(user)) api.get('/tareas/contador').then(({ data }) => setContTareas(data.pendientes || 0)).catch(() => {});
+    if (puede(user, 'mis_formularios')) api.get('/formularios-v2/mis/contador').then(({ data }) => setContForms((data.formularios || []).reduce((n, f) => n + (f.pendientes || 0), 0))).catch(() => {}); // igual que el número del menú
+  }, [user]);
   const [editing, setEditing] = useState(null);
   const [pendingDate, setPendingDate] = useState(ymd(new Date()));
   const [pendingTime, setPendingTime] = useState('09:00');
@@ -442,12 +583,12 @@ export default function Dashboard() {
   const [conteoNotas, setConteoNotas] = useState({});
   const [pc, setPc] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   // en el teléfono el Inicio tiene su propio acomodo (tarjetas, Lista / Horario y botón +)
-  const [movil, setMovil] = useState(() => window.matchMedia('(max-width: 639px)').matches);
+  const [movil, setMovil] = useState(() => window.matchMedia('(max-width: 1279px)').matches);
   useEffect(() => {
-    const m = window.matchMedia('(max-width: 639px)'); const f = () => setMovil(m.matches);
+    const m = window.matchMedia('(max-width: 1279px)'); const f = () => setMovil(m.matches);
     m.addEventListener('change', f); return () => m.removeEventListener('change', f);
   }, []);
-  const [vistaDia, setVistaDia] = useState(() => localStorage.getItem('herco_inicio_vista') || 'horario');
+  const [vistaDia, setVistaDia] = useState(() => localStorage.getItem('herco_inicio_vista') || 'lista');
   const cambiarVista = (v) => { setVistaDia(v); localStorage.setItem('herco_inicio_vista', v); };
   useEffect(() => {
     const m = window.matchMedia('(min-width: 1024px)'); const f = () => setPc(m.matches);
@@ -610,6 +751,90 @@ export default function Dashboard() {
           className="fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-[18px] bg-[#1e395e] text-white shadow-[0_10px_24px_rgba(30,57,94,0.35)] active:scale-95 dark:bg-[#3cbef6] dark:text-[#0a1220]">
           <Plus className="h-6 w-6" />
         </button>
+        {modales}
+      </div>
+    );
+  }
+
+  if (conAgenda) {
+    const conVacas = canAccessVacaciones(user);
+    const ausentesDe = (d) => vacas.filter((v) => v.user_id !== user?.id && v.start_date <= d && d <= v.end_date);
+    const evsDe = (d) => enCalendario.filter((a) => ocupaDia(a, d)).sort((a, b) => (esVariosDias(a) ? '00:00' : a.start_time).localeCompare(esVariosDias(b) ? '00:00' : b.start_time));
+    const sig = addDays(dia, 1); const sigDs = ymd(sig);
+    const sigCargado = sigDs <= fin;
+    const hoyEvs = enCalendario.filter((a) => ocupaDia(a, hoyDs)).length;
+    const segm = (v) => `h-11 rounded-[12px] px-5 text-[15px] font-semibold transition-colors ${vistaDia === v ? 'bg-card text-foreground shadow-sm border' : 'text-muted-foreground hover:text-foreground'}`;
+    return (
+      <div className="mx-auto max-w-[1400px] space-y-5 pt-1" data-testid="inicio-pc">
+        <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
+          className={`relative isolate overflow-hidden rounded-[22px] border bg-card px-7 pb-6 shadow-card ${navidad ? 'pt-9' : 'pt-6'}`}>
+          {navidad && <Nieve copos={14} />}
+          {navidad && <Luces focos={22} />}
+          <div className="flex items-center gap-6">
+            <div className="min-w-0">
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{DIAS[ahoraD.getDay()]} {ahoraD.getDate()} de {MESES[ahoraD.getMonth()]}</p>
+              <h1 className="font-heading text-3xl font-semibold text-foreground xl:text-[34px]">{greetingEs()}, {user?.name?.split(' ')[0]}</h1>
+              {navidad && <SaludoNavidad className="mt-3 whitespace-nowrap text-[13px]" />}
+              <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" data-testid="inicio-resumen">
+                {[
+                  { n: hoyEvs, t: hoyEvs === 1 ? 'actividad hoy' : 'actividades hoy', ir: () => setDia(new Date()) },
+                  conVacas && { n: ausentesDe(hoyDs).length, t: ausentesDe(hoyDs).length === 1 ? 'ausente' : 'ausentes', ir: () => navigate('/vacaciones') },
+                  contTareas !== null && { n: contTareas, t: contTareas === 1 ? 'tarea pendiente' : 'tareas pendientes', ir: () => navigate('/tareas') },
+                  contForms !== null && { n: contForms, t: contForms === 1 ? 'formulario por responder' : 'formularios por responder', ir: () => navigate('/mis-formularios') },
+                ].filter(Boolean).map((d, k) => (
+                  <React.Fragment key={d.t}>
+                    {k > 0 && <span aria-hidden="true">·</span>}
+                    <button type="button" onClick={d.ir} className="hover:text-foreground hover:underline">
+                      <span className="font-semibold text-foreground tabular-nums">{d.n}</span> {d.t}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </p>
+            </div>
+            <div className="flex-1" />
+            {navidad && <Arbolito className="h-[100px] w-[76px] shrink-0" />}
+          </div>
+        </motion.section>
+
+        <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-5 ${destacada || conVacas ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_400px]' : ''}`}>
+          <div className="min-w-0 space-y-5">
+            <SemanaCuadros lunes={lunes} dia={dia} onDia={setDia} onMover={(n) => setDia(addDays(dia, n * 7))}
+              evsDe={evsDe} ausentesDe={(d) => (conVacas ? ausentesDe(d).length : 0)} onAgenda={() => navigate('/agenda')} />
+            <div className="flex flex-wrap items-end gap-3 px-1">
+              <div className="min-w-0 flex-1">
+                <h2 className="font-heading text-[24px] font-semibold leading-tight">{esHoy ? `Hoy, ${DIAS[dia.getDay()]} ${dia.getDate()}` : capitalize(`${DIAS[dia.getDay()]} ${dia.getDate()} de ${MESES[dia.getMonth()]}`)}</h2>
+                <p className="text-sm text-muted-foreground">
+                  {delDia} {delDia === 1 ? 'actividad' : 'actividades'}{vencesDia.length ? ` · ${vencesDia.length} ${vencesDia.length === 1 ? 'vencimiento' : 'vencimientos'}` : ''}
+                  {!esHoy && <button onClick={() => setDia(new Date())} className="ml-2 font-medium text-[#00a5df] hover:underline">Ir a hoy</button>}
+                </p>
+              </div>
+              <div className="flex items-center gap-1" role="tablist" data-testid="inicio-vista">
+                <button type="button" role="tab" aria-selected={vistaDia === 'lista'} onClick={() => cambiarVista('lista')} className={segm('lista')}>Lista</button>
+                <button type="button" role="tab" aria-selected={vistaDia === 'horario'} onClick={() => cambiarVista('horario')} className={segm('horario')}>Horario</button>
+              </div>
+              <Button onClick={() => openNew(ds)} className="h-11 rounded-[12px] bg-[#1e395e] px-5 text-[15px] text-white hover:bg-[#162c49]" data-testid="dashboard-new-activity"><Plus className="mr-1 h-4 w-4" /> Nueva actividad</Button>
+            </div>
+            <div data-tour="inicio-agenda" data-testid="dashboard-today-activities-card">
+              {vistaDia === 'lista' ? (
+                <ListaDia evs={evsDe(ds)} ds={ds} tareas={tareas} vences={vencesDia} isDark={isDark}
+                  onEvento={openEvent} onTarea={(t) => navigate(`/tareas/${t.id}`)} onVence={(v) => navigate(v.ruta)} />
+              ) : (
+                <div className="rounded-[20px] border bg-card p-4 shadow-card">
+                  <DayView anchor={dia} activities={enCalendario} onEventClick={openEvent} onSlotClick={(d, t) => openNew(d, t)} onNuevoEnDia={(d) => openNew(d)}
+                    tareas={tareas} onTareaClick={(t) => navigate(`/tareas/${t.id}`)}
+                    vencimientos={vencesDia.map((v) => ({ ...v, onClick: () => navigate(v.ruta) }))} marcarAhora />
+                </div>
+              )}
+            </div>
+          </div>
+          {(destacada || conVacas) && (
+            <div className="min-w-0 space-y-5 lg:sticky lg:top-4">
+              {destacada && <TarjetaAhora ev={destacada} enCurso={!!enCurso} faltan={faltan} onAbrir={() => openEvent(destacada)} onNota={() => openEvent(destacada, true)} />}
+              {conVacas && <AusentesInicio lista={ausentesDe(ds)} esHoy={esHoy} dia={dia} />}
+              {sigCargado && <TarjetaManana dia={sig} esHoy={esHoy} evs={evsDe(sigDs).length} ausentes={conVacas ? ausentesDe(sigDs).length : 0} onClick={() => setDia(sig)} />}
+            </div>
+          )}
+        </div>
         {modales}
       </div>
     );
