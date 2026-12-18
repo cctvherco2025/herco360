@@ -124,6 +124,7 @@ app.add_middleware(
     allow_credentials=not _allow_all,
     allow_methods=['*'],
     allow_headers=['*'],
+    max_age=86400,  # el navegador guarda 24 h la consulta previa (la web y la API van en dominios distintos)
 )
 
 logging.basicConfig(level=logging.INFO,
@@ -202,10 +203,16 @@ async def startup():
     except Exception as e:
         logger.error(f'Storage init failed: {e}')
     app.state.memoria_log = asyncio.get_running_loop().create_task(memoria_log())  # guardada: que no se pierda
-    try:
-        reminders.start()
-    except Exception as e:
-        logger.error(f'Reminder loop failed to start: {e}')
+    # Tareas de fondo (recordatorios de agenda, avisos de mantenimiento y de
+    # formularios): solo en UN servidor a la vez. Mientras convivan dos (Render y
+    # el VPS durante la mudanza), al que no le toca se le pone TAREAS_FONDO=0.
+    if os.environ.get('TAREAS_FONDO', '1').strip().lower() in ('0', 'no', 'false', 'off'):
+        logger.info('Tareas de fondo apagadas en este servidor (TAREAS_FONDO=0)')
+    else:
+        try:
+            reminders.start()
+        except Exception as e:
+            logger.error(f'Reminder loop failed to start: {e}')
     logger.info(f'Web Push configured: {push.is_configured()} '
                 f'(public key {"set" if push.VAPID_PUBLIC_KEY else "MISSING"}, '
                 f'private key {"set" if push.VAPID_PRIVATE_KEY else "MISSING"})')
