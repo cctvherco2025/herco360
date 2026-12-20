@@ -11,7 +11,7 @@
 //   - Se cierra tocando fuera o con Escape.
 // Fechas como "YYYY-MM-DD" (día de calendario, sin hora ni zona).
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MESES } from '@/lib/time';
 
 const DIAS_SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -41,7 +41,10 @@ export function rangoCorto(inicio, fin) {
 export default function CalendarioFecha({
   modo = 'dia', start, end, onChange, disabled = false, autoOpen = false, onOpenChange, invalido = false, name = 'date', id,
 }) {
-  const rango = modo === 'rango';
+  // «unoOVarios»: un solo campo para uno o varios días. Funciona como el rango:
+  // primer toque = inicio y segundo = fin; tocar el mismo día (o cerrar) deja un solo día.
+  const unoOVarios = modo === 'unoOVarios';
+  const rango = modo === 'rango' || unoOVarios;
   const [open, setOpen] = useState(false);
   const [mes, setMes] = useState(() => { const d = aFecha(start) || new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const wrapRef = useRef(null);
@@ -124,8 +127,15 @@ export default function CalendarioFecha({
   });
   const hoy = aTexto(new Date());
   const esperandoFin = rango && !!start && !end;
-  const texto = rango ? rangoCorto(start, end) : fechaCorta(start);
-  const ayuda = !rango ? 'Elegí el día' : (esperandoFin ? 'Tocá el último día' : 'Tocá un día para cambiar el rango');
+  const unDia = !rango || (end && end === start);
+  const dias = rango && start && end ? Math.round((aFecha(end) - aFecha(start)) / 86400000) + 1 : 1;
+  const conMayuscula = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+  const texto = unoOVarios
+    ? conMayuscula(unDia ? fechaCorta(start) : (end ? `${rangoCorto(start, end)} ${aFecha(end).getFullYear()}` : rangoCorto(start, end)))
+    : (rango ? rangoCorto(start, end) : fechaCorta(start));
+  const ayuda = !rango ? 'Elegí el día'
+    : unoOVarios ? (esperandoFin ? 'Tocá el último día, o el mismo si es uno solo' : 'Tocá el primer día')
+      : (esperandoFin ? 'Tocá el último día' : 'Tocá un día para cambiar el rango');
 
   return (
     <div ref={wrapRef} className="relative">
@@ -133,11 +143,17 @@ export default function CalendarioFecha({
       {rango && <input type="hidden" name={`${name}_fin`} value={end || ''} />}
       <button ref={btnRef} id={id} type="button" disabled={disabled} onClick={() => cambiarAbierto(!open)}
         aria-haspopup="dialog" aria-expanded={open} aria-invalid={invalido || undefined}
-        className={`flex h-11 w-full items-center gap-2 rounded-md border bg-transparent px-3 text-left text-base md:text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00a5df] disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`flex w-full items-center gap-2 border bg-transparent text-left shadow-sm ${unoOVarios ? 'h-12 rounded-xl px-3.5 text-[15px]' : 'h-11 rounded-md px-3 text-base md:text-sm'} transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00a5df] disabled:cursor-not-allowed disabled:opacity-50 ${
           invalido ? 'border-[#dc2626] ring-1 ring-[#dc2626]' : open ? 'border-[#00a5df] ring-1 ring-[#00a5df]' : 'border-input'}`}
         data-testid={rango ? 'activity-form-date-range' : 'activity-form-date-picker'}>
-        <span className={`min-w-0 flex-1 truncate ${!texto || esperandoFin ? 'text-muted-foreground' : ''}`}>{texto || (rango ? 'Elegir días' : 'Elegir fecha')}</span>
-        <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
+        {unoOVarios && <CalendarDays className="h-[18px] w-[18px] shrink-0 text-foreground/80" />}
+        <span className={`min-w-0 flex-1 truncate ${unoOVarios ? 'font-medium' : ''} ${!texto || esperandoFin ? 'text-muted-foreground' : ''}`}>{texto || (rango ? 'Elegir días' : 'Elegir fecha')}</span>
+        {unoOVarios && !unDia && end && (
+          <span className="shrink-0 rounded-full bg-[rgba(0,165,223,0.14)] px-2.5 py-0.5 text-xs font-semibold text-[#1e395e] dark:text-[#7fd3f7]" data-testid="activity-form-dias">{dias} días</span>
+        )}
+        {unoOVarios
+          ? <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
+          : <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />}
       </button>
 
       {open && (

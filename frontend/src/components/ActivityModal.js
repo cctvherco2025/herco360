@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import SelectorHora from '@/components/SelectorHora';
 import { toast } from 'sonner';
 import {
-  Check, Trash2, AlertTriangle, Pencil, CalendarDays, Clock, Repeat, Users, Bell, StickyNote, Building2, UserRound, MapPin,
+  Check, Trash2, AlertTriangle, Pencil, X, ChevronDown, DoorOpen, CalendarDays, Clock, Repeat, Users, Bell, StickyNote, Building2, UserRound, MapPin,
 } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -25,6 +25,9 @@ import {
   opcionesRepeticion, describirRegla, fechasEnRango, proximasFechas,
   repeticionChoca as chocaRepeticion,
 } from '@/lib/recurrence';
+
+// Etiquetas de los campos de la ventana
+const ETIQUETA = 'text-[15px] font-semibold text-foreground';
 
 const REMINDER_CHOICES = [
   { value: 1440, label: '1 día antes' },
@@ -183,7 +186,7 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
     if (open) {
       api.get('/users?status=approved').then(({ data }) => setUsers(data.filter((u) => u.id !== user?.id && puede(u, 'agenda')))).catch(() => {}); // sin Agenda no se le invita
       api.get('/groups').then(({ data }) => setGroups(data)).catch(() => setGroups([]));
-      setAbrirRango(false);
+      setMasOpciones(false);
       setRecOpen(false);
       setRepTocada(false);
       setErrores({});
@@ -235,17 +238,8 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
     setTodoElDia(v);
     if (v) setForm((f) => ({ ...f, start_time: TODO_EL_DIA.start, end_time: TODO_EL_DIA.end }));
   };
-  const [abrirRango, setAbrirRango] = useState(false);
-  const activarVariosDias = () => {
-    setVariosDias(true);
-    setForm((f) => ({ ...f, end_date: '' })); // falta tocar el último día
-    setAbrirRango(true);
-  };
-  const activarUnDia = () => {
-    setVariosDias(false);
-    setAbrirRango(false);
-    setForm((f) => ({ ...f, end_date: f.date }));
-  };
+  // «Más opciones» (repetición, recordatorios y notas) va plegado.
+  const [masOpciones, setMasOpciones] = useState(false);
   // Errores que se marcan al tocar Crear/Guardar (el botón nunca se deshabilita).
   const [errores, setErrores] = useState({}); // { titulo, fecha, hora }
   const camposRef = useRef({});
@@ -434,32 +428,67 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
   };
 
 
+  // «Lun 21 dic · 9:00 a. m. – 10:00 a. m.» o «Del vie 18, 9:00 a. m. al dom 20, 10:00 a. m.»
+  const DIA_C = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const MES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const resumen = (() => {
+    const a = aFecha(form.date);
+    if (!a) return '';
+    const b = variosDias ? aFecha(form.end_date) : a;
+    if (b && +b !== +a) {
+      const mesIzq = a.getMonth() !== b.getMonth() ? ` ${MES_C[a.getMonth()]}` : '';
+      return `Del ${DIA_C[a.getDay()]} ${a.getDate()}${mesIzq}, ${fmtHora(form.start_time)} al ${DIA_C[b.getDay()]} ${b.getDate()} ${MES_C[b.getMonth()]}, ${fmtHora(form.end_time)}`;
+    }
+    const dia = `${DIA_C[a.getDay()]} ${a.getDate()} ${MES_C[a.getMonth()]}`;
+    return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} · ${fmtHora(form.start_time)} – ${fmtHora(form.end_time)}`;
+  })();
+  const verMas = masOpciones || !!repeticionChoca;
+  const nRec = (form.reminder_offsets || []).length;
+  const resumenMas = [
+    puedeRepetir && (repKey === 'none' || !repKey ? 'No se repite' : 'Se repite'),
+    nRec ? `${nRec} ${nRec === 1 ? 'recordatorio' : 'recordatorios'}` : 'Sin recordatorio',
+    form.description?.trim() ? 'Con notas' : null,
+  ].filter(Boolean).join(' · ');
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(485px,100%)] max-w-none rounded-[22px] p-0 overflow-hidden max-h-[92vh] flex flex-col"
-        onEscapeKeyDown={(e) => { if (participantsOpenRef.current || rangoOpenRef.current) e.preventDefault(); }}>
-        <DialogHeader className="px-6 pt-6 pb-2">
-          <DialogTitle className="font-heading text-xl">{!isEdit ? 'Nueva actividad' : (modo === 'ver' ? 'Detalle de actividad' : 'Editar actividad')}</DialogTitle>
+      <DialogContent className="w-[min(485px,100%)] max-w-none rounded-[22px] p-0 gap-0 overflow-hidden max-h-[92vh] flex flex-col [&>button:last-child]:hidden"
+        onEscapeKeyDown={(e) => { if (participantsOpenRef.current || rangoOpenRef.current) e.preventDefault(); }}
+        onOpenAutoFocus={(e) => {
+          // el foco va al título (no a la X del encabezado), como antes
+          const t = e.currentTarget?.querySelector?.('[data-testid="activity-form-title-input"]');
+          if (t) { e.preventDefault(); t.focus(); }
+        }}>
+        {/* Encabezado: título, resumen de fecha y hora, y la X */}
+        <DialogHeader className="flex-row items-start gap-3 space-y-0 border-b px-5 py-4 text-left sm:px-6">
+          <div className="min-w-0 flex-1">
+            <DialogTitle className="font-heading text-[22px] font-semibold leading-tight">{!isEdit ? 'Nueva actividad' : (modo === 'ver' ? 'Detalle de actividad' : 'Editar actividad')}</DialogTitle>
+            {!(isEdit && modo === 'ver') && resumen && <p className="mt-0.5 truncate text-[13px] text-muted-foreground" data-testid="activity-form-resumen">{resumen}</p>}
+          </div>
+          <button type="button" onClick={() => onOpenChange(false)} aria-label="Cerrar"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-muted text-foreground transition-colors hover:bg-muted/70">
+            <X className="h-5 w-5" />
+          </button>
         </DialogHeader>
         {readOnly && modo === 'ver' && (
-          <div className="mx-6 mb-1 rounded-xl bg-[rgba(0,165,223,0.1)] text-[#1e395e] dark:text-[#3cbef6] text-xs px-3 py-2">
+          <div className="mx-6 mt-3 rounded-xl bg-[rgba(0,165,223,0.1)] text-[#1e395e] dark:text-[#3cbef6] text-xs px-3 py-2">
             Fuiste invitado por <span className="font-semibold">{activity?.created_by_name || 'otro usuario'}</span>. Solo el creador puede editar o eliminar esta actividad.
           </div>
         )}
         <div className="flex-1 min-h-0 overflow-y-auto">
           {isEdit && modo === 'ver' ? <DetalleActividad activity={activity} /> : (
-          <fieldset disabled={readOnly} className="px-6 pb-2 space-y-4 min-w-0 border-0">
+          <fieldset disabled={readOnly} className="px-5 pt-4 pb-4 space-y-5 min-w-0 border-0 sm:px-6">
             <div className="space-y-1.5" ref={(el) => { camposRef.current.titulo = el; }}>
-              <Label>Título</Label>
+              <Label className={ETIQUETA}>Título</Label>
               <Input data-testid="activity-form-title-input" value={form.title}
                 onChange={(e) => { set('title', e.target.value); limpiarError('titulo'); }}
-                placeholder="Ej. Reunión de seguimiento" aria-invalid={!!errores.titulo || undefined}
-                className={`h-11 ${errores.titulo ? 'border-[#dc2626] focus-visible:ring-[#dc2626]' : ''}`} />
+                placeholder="Ej.: Visita a tienda" aria-invalid={!!errores.titulo || undefined}
+                className={`h-12 rounded-xl px-3.5 text-[15px] ${errores.titulo ? 'border-[#dc2626] focus-visible:ring-[#dc2626]' : ''}`} />
               {errores.titulo && <p className="text-xs text-[#dc2626]" data-testid="activity-form-title-error">{errores.titulo}</p>}
             </div>
 
             <div className="space-y-1.5">
-              <Label>Color</Label>
+              <Label className={ETIQUETA}>Color</Label>
               <div className="flex flex-wrap items-center gap-2.5" data-testid="activity-form-color-select">
                 {ACTIVITY_COLORS.map((c) => {
                   const active = (form.color || '').toLowerCase() === c.value.toLowerCase();
@@ -481,55 +510,47 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
               </div>
             </div>
 
-            {/* Fecha · Inicio · Fin. En celular la fecha ocupa todo el ancho y
-                las horas van debajo, lado a lado. El mismo calendario sirve
-                para un solo día y para "Varios días" (rango). */}
-            <div ref={(el) => { camposRef.current.fecha = el; camposRef.current.hora = el; }}>
-              <div className="grid grid-cols-2 md:grid-cols-[1.25fr_1fr_1fr] gap-3">
-                <div className="space-y-1.5 col-span-2 md:col-span-1 min-w-0">
-                  <div className="flex h-5 items-center justify-between gap-2">
-                    <Label>Fecha</Label>
-                    {!readOnly && (
-                      <button type="button" onClick={variosDias ? activarUnDia : activarVariosDias}
-                        className="text-[11px] font-medium text-[#00a5df] hover:underline" data-testid="activity-form-multiday-toggle">
-                        {variosDias ? 'Un solo día' : 'Varios días'}
-                      </button>
-                    )}
-                  </div>
-                  <CalendarioFecha key={variosDias ? 'rango' : 'dia'} modo={variosDias ? 'rango' : 'dia'}
-                    start={form.date} end={variosDias ? form.end_date : form.date} disabled={readOnly}
-                    autoOpen={abrirRango} invalido={!!errores.fecha}
-                    onChange={({ start, end }) => {
-                      limpiarError('fecha');
-                      // varios días que terminan el mismo día: vuelve a "un solo día"
-                      if (variosDias && end && end === start) { setVariosDias(false); setAbrirRango(false); }
-                      setForm((f) => ({ ...f, date: start, end_date: end }));
-                    }}
-                    onOpenChange={(o) => { rangoOpenRef.current = o; if (!o) setAbrirRango(false); }} />
-                  {errores.fecha && <p className="text-xs text-[#dc2626]">{errores.fecha}</p>}
-                </div>
-                <div className="space-y-1.5 min-w-0">
-                  <Label className="flex h-5 items-center">Inicio</Label>
-                  <SelectorHora value={form.start_time} onChange={cambiarInicio} disabled={todoElDia} invalido={!!errores.hora} className="h-11" aria-label="Hora de inicio" />
-                </div>
-                <div className="space-y-1.5 min-w-0">
-                  <Label className="flex h-5 items-center">Fin</Label>
-                  <SelectorHora value={form.end_time} onChange={(v) => { set('end_time', v); limpiarError('hora'); }} disabled={todoElDia} invalido={!!errores.hora} className="h-11" aria-label="Hora de fin" />
-                </div>
+            {/* Fecha: un solo campo para uno o varios días; luego Todo el día y las horas */}
+            <div className="space-y-5" ref={(el) => { camposRef.current.fecha = el; camposRef.current.hora = el; }}>
+              <div className="space-y-1.5">
+                <Label className={ETIQUETA}>Fecha <span className="font-normal text-muted-foreground">(uno o varios días)</span></Label>
+                <CalendarioFecha modo="unoOVarios"
+                  start={form.date} end={variosDias ? form.end_date : form.date} disabled={readOnly}
+                  invalido={!!errores.fecha}
+                  onChange={({ start, end }) => {
+                    limpiarError('fecha');
+                    // sin último día todavía (end vacío) o con otro día: varios días
+                    setVariosDias(!end || end !== start);
+                    setForm((f) => ({ ...f, date: start, end_date: end }));
+                  }}
+                  onOpenChange={(o) => { rangoOpenRef.current = o; }} />
+                {errores.fecha && <p className="text-xs text-[#dc2626]">{errores.fecha}</p>}
               </div>
               {!readOnly && (
-                <label className="mt-2.5 inline-flex items-center gap-2 text-sm cursor-pointer select-none" data-testid="activity-form-allday">
-                  <Checkbox checked={todoElDia} onCheckedChange={(v) => marcarTodoElDia(!!v)} />
-                  Todo el día <span className="text-xs text-muted-foreground">(8:00 a. m. a 6:00 p. m.)</span>
+                <label className="flex cursor-pointer select-none items-center justify-between gap-3" data-testid="activity-form-allday">
+                  <span className={ETIQUETA}>Todo el día <span className="font-normal text-muted-foreground">(8:00 a. m. a 6:00 p. m.)</span></span>
+                  <Switch checked={todoElDia} onCheckedChange={(v) => marcarTodoElDia(!!v)} />
                 </label>
               )}
-              {errores.hora && (
-                <p className="text-xs text-[#dc2626] mt-1.5" data-testid="activity-form-time-error">{errores.hora}</p>
-              )}
+              <div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5 min-w-0">
+                    <Label className={ETIQUETA}>Inicio</Label>
+                    <SelectorHora value={form.start_time} onChange={cambiarInicio} disabled={todoElDia} invalido={!!errores.hora} className="h-12 rounded-xl text-[15px]" aria-label="Hora de inicio" />
+                  </div>
+                  <div className="space-y-1.5 min-w-0">
+                    <Label className={ETIQUETA}>Fin</Label>
+                    <SelectorHora value={form.end_time} onChange={(v) => { set('end_time', v); limpiarError('hora'); }} disabled={todoElDia} invalido={!!errores.hora} className="h-12 rounded-xl text-[15px]" aria-label="Hora de fin" />
+                  </div>
+                </div>
+                {errores.hora && (
+                  <p className="text-xs text-[#dc2626] mt-1.5" data-testid="activity-form-time-error">{errores.hora}</p>
+                )}
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label>Participantes</Label>
+              <Label className={ETIQUETA}>Participantes</Label>
               {/* Buscador de participantes: el valor sigue siendo form.participant_ids,
                   que se envía igual que antes al crear/editar la actividad. */}
               <ParticipantPicker
@@ -542,11 +563,10 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
               />
             </div>
 
-            {conSala && <div className="flex items-center justify-between rounded-xl border bg-card px-4 py-3">
-              <div>
-                <p className="text-sm font-medium text-foreground">Reservar Sala de Juntas</p>
-                <p className="text-xs text-muted-foreground">Bloquea la sala para esta actividad</p>
-              </div>
+            {conSala && <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-3 text-[15px] font-medium text-foreground">
+                <DoorOpen className="h-[18px] w-[18px] text-foreground/80" />Reservar Sala de Juntas
+              </span>
               <Switch checked={form.uses_meeting_room} onCheckedChange={(v) => set('uses_meeting_room', v)} data-testid="activity-form-room-switch" />
             </div>}
 
@@ -561,72 +581,87 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
               </div>
             )}
 
-            {puedeRepetir && (
-              <div className="space-y-1.5">
-                <Label>Repetición</Label>
-                <Select value={repKey} onValueChange={elegirRepeticion}>
-                  <SelectTrigger className="h-11 [&>span]:truncate" data-testid="activity-form-recurrence-select"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {opciones.map((o) => <SelectItem key={o.key} value={o.key}>{o.label}</SelectItem>)}
-                    {/* Si ya estaba en "Personalizado…", elegirlo otra vez no
-                        dispara onValueChange: se abre la ventana desde el ítem
-                        (mouse, toque o teclado) para poder editar la regla. */}
-                    <SelectItem value="custom"
-                      onPointerUp={() => setRecOpen(true)}
-                      onClick={() => setRecOpen(true)}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setRecOpen(true); }}>
-                      Personalizado…
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                {/* Una sola línea y solo cuando aporta algo: regla personalizada
-                    (con su fin; tocarla la vuelve a abrir) o un conflicto en rojo. */}
-                {repeticionChoca ? (
-                  <p ref={(el) => { camposRef.current.repeticion = el; }} className="text-xs text-[#dc2626]" data-testid="activity-form-recurrence-error">
-                    La actividad dura {duracionDias + 1} días y se repetiría antes de terminar. Cambiá la repetición.
-                  </p>
-                ) : repKey === 'custom' && reglaCustom && (
-                  <button type="button" onClick={() => setRecOpen(true)} title="Cambiar la repetición"
-                    className="block w-full text-left text-xs text-muted-foreground truncate hover:underline" data-testid="activity-form-recurrence-hint">
-                    Se repite {describirRegla(reglaCustom)}
-                  </button>
+            {/* Más opciones: plegado; se abre solo si la repetición tiene un problema */}
+            <div className="rounded-2xl border bg-muted/40">
+              <button type="button" onClick={() => setMasOpciones((v) => !v)} aria-expanded={verMas}
+                className="flex w-full items-center gap-3 px-4 py-3.5 text-left" data-testid="activity-form-mas-opciones">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold">Más opciones</span>
+                  <span className="block truncate text-xs text-muted-foreground">{resumenMas}</span>
+                </span>
+                <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${verMas ? 'rotate-180' : ''}`} />
+              </button>
+              {verMas && (
+                <div className="space-y-5 border-t px-4 pb-4 pt-4">
+                {puedeRepetir && (
+                  <div className="space-y-1.5">
+                    <Label className={ETIQUETA}>Repetición</Label>
+                    <Select value={repKey} onValueChange={elegirRepeticion}>
+                      <SelectTrigger className="h-11 [&>span]:truncate" data-testid="activity-form-recurrence-select"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {opciones.map((o) => <SelectItem key={o.key} value={o.key}>{o.label}</SelectItem>)}
+                        {/* Si ya estaba en "Personalizado…", elegirlo otra vez no
+                            dispara onValueChange: se abre la ventana desde el ítem
+                            (mouse, toque o teclado) para poder editar la regla. */}
+                        <SelectItem value="custom"
+                          onPointerUp={() => setRecOpen(true)}
+                          onClick={() => setRecOpen(true)}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setRecOpen(true); }}>
+                          Personalizado…
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {/* Una sola línea y solo cuando aporta algo: regla personalizada
+                        (con su fin; tocarla la vuelve a abrir) o un conflicto en rojo. */}
+                    {repeticionChoca ? (
+                      <p ref={(el) => { camposRef.current.repeticion = el; }} className="text-xs text-[#dc2626]" data-testid="activity-form-recurrence-error">
+                        La actividad dura {duracionDias + 1} días y se repetiría antes de terminar. Cambiá la repetición.
+                      </p>
+                    ) : repKey === 'custom' && reglaCustom && (
+                      <button type="button" onClick={() => setRecOpen(true)} title="Cambiar la repetición"
+                        className="block w-full text-left text-xs text-muted-foreground truncate hover:underline" data-testid="activity-form-recurrence-hint">
+                        Se repite {describirRegla(reglaCustom)}
+                      </button>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label>Recordatorios</Label>
-              <div className="flex flex-wrap gap-2" data-testid="activity-form-reminders">
-                {REMINDER_CHOICES.map((c) => {
-                  const on = (form.reminder_offsets || []).includes(c.value);
-                  return (
-                    <button
-                      key={c.value}
-                      type="button"
-                      data-testid={`reminder-chip-${c.value}`}
-                      onClick={() => set('reminder_offsets',
-                        on
-                          ? (form.reminder_offsets || []).filter((x) => x !== c.value)
-                          : [...(form.reminder_offsets || []), c.value].sort((a, b) => b - a))}
-                      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                        on ? 'bg-[#1e395e] text-white border-transparent' : 'bg-card text-muted-foreground hover:bg-muted'
-                      }`}>
-                      {on && <Check className="h-3 w-3" />}
-                      {c.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {(form.reminder_offsets || []).length === 0
-                  ? 'Sin recordatorio: no se enviará ningún aviso.'
-                  : 'Se avisará al creador y a los participantes (campana y notificación push si está activada).'}
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Notas</Label>
-              <Textarea value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Detalles de la actividad…" rows={2} />
+    
+                <div className="space-y-1.5">
+                  <Label className={ETIQUETA}>Recordatorios</Label>
+                  <div className="flex flex-wrap gap-2" data-testid="activity-form-reminders">
+                    {REMINDER_CHOICES.map((c) => {
+                      const on = (form.reminder_offsets || []).includes(c.value);
+                      return (
+                        <button
+                          key={c.value}
+                          type="button"
+                          data-testid={`reminder-chip-${c.value}`}
+                          onClick={() => set('reminder_offsets',
+                            on
+                              ? (form.reminder_offsets || []).filter((x) => x !== c.value)
+                              : [...(form.reminder_offsets || []), c.value].sort((a, b) => b - a))}
+                          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                            on ? 'bg-[#1e395e] text-white border-transparent' : 'bg-card text-muted-foreground hover:bg-muted'
+                          }`}>
+                          {on && <Check className="h-3 w-3" />}
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {(form.reminder_offsets || []).length === 0
+                      ? 'Sin recordatorio: no se enviará ningún aviso.'
+                      : 'Se avisará al creador y a los participantes (campana y notificación push si está activada).'}
+                  </p>
+                </div>
+    
+                <div className="space-y-1.5">
+                  <Label className={ETIQUETA}>Notas</Label>
+                  <Textarea value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Detalles de la actividad…" rows={2} />
+                </div>
+                </div>
+              )}
             </div>
           </fieldset>
           )}
@@ -660,15 +695,25 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
               <Button variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">Cerrar</Button>
             )
           ) : (
-            <>
-              <Button variant="outline" className="rounded-xl"
-                onClick={() => (isEdit ? setRecarga((n) => n + 1) : onOpenChange(false))}>
-                Cancelar
-              </Button>
-              <Button onClick={save} disabled={saving} className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white" data-testid="activity-form-submit-button">
-                {saving ? 'Guardando…' : (isEdit ? 'Guardar cambios' : 'Crear actividad')}
-              </Button>
-            </>
+            isEdit ? (
+              <>
+                <Button variant="outline" className="rounded-xl" onClick={() => setRecarga((n) => n + 1)}>
+                  Cancelar
+                </Button>
+                <Button onClick={save} disabled={saving} className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white" data-testid="activity-form-submit-button">
+                  {saving ? 'Guardando…' : 'Guardar cambios'}
+                </Button>
+              </>
+            ) : (
+              <div className="w-full space-y-2">
+                {!form.title.trim() && <p className="text-center text-[13px] text-muted-foreground">Escribe un título para crear la actividad.</p>}
+                {/* sin título se ve apagado, pero sigue tocable: así marca el campo que falta */}
+                <Button onClick={save} disabled={saving} data-testid="activity-form-submit-button"
+                  className={`h-12 w-full rounded-xl text-[15px] font-semibold text-white ${form.title.trim() ? 'bg-[#1e395e] hover:bg-[#162c49]' : 'bg-[#9aa7b8] hover:bg-[#8a98ab] dark:bg-[#3a4657]'}`}>
+                  {saving ? 'Guardando…' : 'Crear actividad'}
+                </Button>
+              </div>
+            )
           )}
         </DialogFooter>
       </DialogContent>
