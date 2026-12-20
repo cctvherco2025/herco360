@@ -159,10 +159,10 @@ function NavGroup({ item, onNavigate }) {
   );
 }
 
-function SidebarContent({ onNavigate }) {
-  const { user, logout } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
-  const navigate = useNavigate();
+// Líneas del menú según los permisos de la persona, con sus contadores.
+// La usan el menú lateral y la pantalla «Menú» del teléfono.
+export function useMenuItems() {
+  const { user } = useAuth();
   const location = useLocation();
 
   // Tickets que esperan algo de la persona (se refresca al cambiar de pantalla).
@@ -281,6 +281,15 @@ function SidebarContent({ onNavigate }) {
     const idx = navItems.findIndex((n) => n.to === ruta);
     if (idx >= 0 && !puede(user, modulo)) navItems.splice(idx, 1);
   }
+
+  return navItems;
+}
+
+function SidebarContent({ onNavigate }) {
+  const { user, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+  const navItems = useMenuItems();
 
   const navidad = useNavidad();
   return (

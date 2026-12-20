@@ -65,7 +65,10 @@ function clampStyle(lines) {
 function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDragEnd, col = 0, totalCols = 1 }) {
   const { solid, tint } = evStyle(ev, isDark);
   const top = ((toMin(ev.start_time) - START_HOUR * 60) / 60) * HOUR_H;
-  const height = Math.max(30, ((toMin(ev.end_time) - toMin(ev.start_time)) / 60) * HOUR_H - 4);
+  // Alto según la duración real (sin inflarlo): así una de 30 min no se monta sobre la siguiente.
+  const height = Math.max(22, ((toMin(ev.end_time) - toMin(ev.start_time)) / 60) * HOUR_H - 3);
+  // Corta (hasta ~40 min): todo en una sola línea, para que el texto no se salga del recuadro.
+  const bajo = height < 44;
 
   const subtitleLines = (esVariosDias(ev) ? 1 : 0) + (ev.owner_name || (!compact && !esVariosDias(ev)) ? 1 : 0);
   const availableForTitle = height - BLOCK_V_PADDING - subtitleLines * SUBTITLE_LINE_H;
@@ -90,13 +93,25 @@ function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDr
       onDragStart={(e) => { if (!canDrag) return; e.stopPropagation(); e.dataTransfer.effectAllowed = 'move'; onDragStart?.(ev); }}
       onDragEnd={() => onDragEnd?.()}
       onClick={(e) => { e.stopPropagation(); onClick?.(ev); }}
-      className={`absolute rounded-[12px] px-2 py-1 text-left overflow-hidden border shadow-xs hover:shadow-card transition-[transform,box-shadow] z-10 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
+      className={`absolute rounded-[12px] px-2 ${bajo ? 'py-0.5' : 'py-1'} text-left overflow-hidden border shadow-xs hover:shadow-card transition-[transform,box-shadow] z-10 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
       style={{
         top, height, background: tint, borderColor: solid, borderStyle: ev.pending ? 'dashed' : 'solid',
         left: `calc(${leftPct}% + ${GUTTER}px)`,
         width: `calc(${widthPct}% - ${GUTTER * 2}px)`,
       }}
       data-testid="calendar-event-block">
+      {bajo ? (
+        <span className="flex h-full min-w-0 items-center gap-1.5" style={{ borderLeft: `3px solid ${solid}`, paddingLeft: 6 }}>
+          <span className="min-w-0 truncate text-[11px] font-semibold leading-[14px]" style={{ color: solid }}>
+            {ev.mant && <IconoMant />}{seRepite(ev) && <IconoRepite />}{ev.title}
+          </span>
+          {(ev.owner_name || !compact) && (
+            <span className={`shrink-0 text-[10px] leading-[14px] ${ev.owner_name ? 'font-medium opacity-80' : 'text-muted-foreground'}`} style={ev.owner_name ? { color: solid } : undefined}>
+              {ev.owner_name || fmtHora(ev.start_time)}
+            </span>
+          )}
+        </span>
+      ) : (
       <span className="block h-full" style={{ borderLeft: `3px solid ${solid}`, paddingLeft: 6 }}>
         <span
           className="block text-[11px] font-semibold leading-[14px] break-words whitespace-normal"
@@ -126,6 +141,7 @@ function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDr
           </span>
         )}
       </span>
+      )}
     </button>
   );
 }
@@ -212,8 +228,8 @@ function BloqueGrupo({ evs, isDark, onClick, abierto }) {
   const inicio = Math.min(...evs.map((e) => toMin(e.start_time)));
   const fin = Math.max(...evs.map((e) => toMin(e.end_time)));
   const top = ((inicio - START_HOUR * 60) / 60) * HOUR_H;
-  const height = Math.max(30, ((fin - inicio) / 60) * HOUR_H - 4);
-  const bajo = height < 40;
+  const height = Math.max(22, ((fin - inicio) / 60) * HOUR_H - 3);
+  const bajo = height < 44;
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); onClick?.(e.currentTarget); }}
       aria-haspopup="dialog" aria-expanded={!!abierto}

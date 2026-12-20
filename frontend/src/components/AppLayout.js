@@ -4,10 +4,14 @@ import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
 import PushPrompt from '@/components/PushPrompt';
 import BarraAbajo from '@/components/BarraAbajo';
+import MenuPantalla from '@/components/MenuPantalla';
+import { AnimatePresence } from 'framer-motion';
 import { RecorridoProvider } from '@/components/Tour';
 
 export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  // «Más» de la barra de abajo: pantalla de menú completa (como Facebook)
+  const [menuPantalla, setMenuPantalla] = useState(false);
   const location = useLocation();
 
   // Radix (Popover/Dialog/DropdownMenu) bloquea el <body> con pointer-events:none mientras
@@ -16,6 +20,7 @@ export default function AppLayout() {
   // la página deja de responder a clics. Lo forzamos a limpiar en cada cambio de ruta.
   useEffect(() => {
     document.body.style.pointerEvents = '';
+    setMenuPantalla(false);
   }, [location.pathname]);
 
   return (
@@ -29,7 +34,8 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
-      <BarraAbajo onMas={() => setMobileOpen(true)} />
+      <AnimatePresence>{menuPantalla && <MenuPantalla onCerrar={() => setMenuPantalla(false)} />}</AnimatePresence>
+      <BarraAbajo menuAbierto={menuPantalla} onMas={() => setMenuPantalla((v) => !v)} onIr={() => setMenuPantalla(false)} />
       <PushPrompt />
     </div>
     </RecorridoProvider>

@@ -14,6 +14,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
+import { Logo } from '@/components/Logo';
+import BuscarPantalla from '@/components/BuscarPantalla';
 
 export default function Header({ onMenuClick }) {
   const navidad = useNavidad();
@@ -32,6 +34,8 @@ export default function Header({ onMenuClick }) {
   const [notifs, setNotifs] = useState([]);
   const [unread, setUnread] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
+  // teléfono: la lupa abre la búsqueda a pantalla completa
+  const [buscarPantalla, setBuscarPantalla] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [q, setQ] = useState('');
   const [results, setResults] = useState({ activities: [], users: [] });
@@ -70,15 +74,22 @@ export default function Header({ onMenuClick }) {
       <input ref={fotoInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" onChange={elegirFoto} data-testid="header-foto-input" />
       <div className="relative isolate glass rounded-[18px] border shadow-card px-3 sm:px-4 py-2.5 flex items-center gap-2">
         {navidad && <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[18px]"><Nieve copos={14} /></div>}
-        <button onClick={onMenuClick} className="lg:hidden p-2 rounded-lg hover:bg-muted text-muted-foreground" data-testid="header-menu-button">
-          <Menu className="h-5 w-5" />
+        {/* Sin 3 rayitas en el teléfono: el menú se abre con «Más» de la barra de abajo */}
+
+        {/* Teléfono: logo de HERCO y lupa (la barra de búsqueda solo va en computadora) */}
+        <Logo size="sm" className="lg:hidden shrink-0 ml-1" />
+        <span className="flex-1 lg:hidden" />
+        <button type="button" onClick={() => setBuscarPantalla(true)} aria-label="Buscar" data-testid="header-lupa"
+          className="lg:hidden p-2.5 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
+          <Search className="h-5 w-5" />
         </button>
+        <AnimatePresence>{buscarPantalla && <BuscarPantalla onCerrar={() => setBuscarPantalla(false)} />}</AnimatePresence>
 
         {/* Global search */}
         <Popover open={searchOpen} onOpenChange={setSearchOpen}>
           <PopoverTrigger asChild>
             <button data-testid="topbar-global-search"
-  className="flex-1 min-w-0 max-w-md lg:max-w-none flex items-center gap-2 rounded-xl border bg-card/60 px-3 h-10 text-sm text-muted-foreground hover:bg-card transition-colors">
+  className="hidden lg:flex flex-1 min-w-0 max-w-md lg:max-w-none items-center gap-2 rounded-xl border bg-card/60 px-3 h-10 text-sm text-muted-foreground hover:bg-card transition-colors">
               <span className="truncate">Buscar actividades, usuarios…</span>
             </button>
           </PopoverTrigger>
@@ -173,7 +184,7 @@ export default function Header({ onMenuClick }) {
         </Popover>
 
         {/* Theme toggle */}
-        <button onClick={toggleTheme} data-testid="topbar-theme-toggle" className="p-2.5 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
+        <button onClick={toggleTheme} data-testid="topbar-theme-toggle" className="hidden lg:block p-2.5 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
           <AnimatePresence mode="wait" initial={false}>
             <motion.span key={isDark ? 'd' : 'l'} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.2 }} className="block">
               {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
