@@ -40,6 +40,12 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
+# Sesiones emitidas antes de este momento (segundos UNIX) ya no valen: sirve
+# para cerrar la sesión de todos a la vez. 2026-12-20: todos entran por el
+# login nuevo.
+SESIONES_VALIDAS_DESDE = 1797810617
+
+
 def create_access_token(user_id: str) -> str:
     payload = {
         'sub': user_id,
@@ -113,10 +119,13 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
         user_id = payload.get('sub')
+        iat = payload.get('iat') or 0
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail='Token expirado')
     except Exception:
         raise HTTPException(status_code=401, detail='Token inválido')
+    if iat < SESIONES_VALIDAS_DESDE:
+        raise HTTPException(status_code=401, detail='Sesión cerrada, vuelve a entrar')
 
     user = await db.users.find_one({'id': user_id}, {'_id': 0})
     if not user:
