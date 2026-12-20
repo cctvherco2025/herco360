@@ -748,7 +748,7 @@ export default function Dashboard() {
         </div>
 
         <button type="button" onClick={() => openNew(ymd(dia))} aria-label="Nueva actividad" data-testid="dashboard-new-activity"
-          className="fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-[18px] bg-[#1e395e] text-white shadow-[0_10px_24px_rgba(30,57,94,0.35)] active:scale-95 dark:bg-[#3cbef6] dark:text-[#0a1220]">
+          style={{ bottom: 'calc(var(--barra-abajo, 0px) + 20px)' }} className="fixed right-5 z-40 grid h-14 w-14 place-items-center rounded-[18px] bg-[#1e395e] text-white shadow-[0_10px_24px_rgba(30,57,94,0.35)] active:scale-95 dark:bg-[#3cbef6] dark:text-[#0a1220]">
           <Plus className="h-6 w-6" />
         </button>
         {modales}

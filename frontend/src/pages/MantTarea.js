@@ -649,7 +649,7 @@ export default function MantTarea() {
 
       {/* barra fija: cuánto va y Enviar */}
       {/* la barra va fija abajo; a la izquierda deja el espacio del menú (el mismo del AppLayout) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur lg:left-[296px]"
+      <div className="fixed inset-x-0 bottom-[var(--barra-abajo,0px)] z-30 border-t bg-background/95 backdrop-blur lg:left-[296px]"
         style={{ paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
         <div className="mx-auto flex max-w-[760px] items-center gap-3 px-4 pt-3 sm:px-6">
           <div className="min-w-0 flex-1">

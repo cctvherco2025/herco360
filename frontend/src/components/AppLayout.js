@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
 import PushPrompt from '@/components/PushPrompt';
+import BarraAbajo from '@/components/BarraAbajo';
 import { RecorridoProvider } from '@/components/Tour';
 
 export default function AppLayout() {
@@ -19,14 +20,16 @@ export default function AppLayout() {
 
   return (
     <RecorridoProvider>
-    <div className="min-h-screen bg-background">
+    {/* --barra-abajo: alto de la barra de abajo del teléfono (0 en computadora); lo usan los botones y barras fijos de abajo */}
+    <div className="min-h-screen bg-background [--barra-abajo:calc(64px+env(safe-area-inset-bottom,0px))] lg:[--barra-abajo:0px]">
       <Sidebar mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
       <div className="lg:pl-[296px] transition-[padding] duration-300">
         <Header onMenuClick={() => setMobileOpen(true)} />
-        <main className="px-4 sm:px-6 pb-10">
+        <main className="px-4 sm:px-6 pb-[calc(var(--barra-abajo)+40px)]">
           <Outlet />
         </main>
       </div>
+      <BarraAbajo onMas={() => setMobileOpen(true)} />
       <PushPrompt />
     </div>
     </RecorridoProvider>
