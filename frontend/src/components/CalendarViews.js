@@ -93,7 +93,7 @@ function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDr
       onDragStart={(e) => { if (!canDrag) return; e.stopPropagation(); e.dataTransfer.effectAllowed = 'move'; onDragStart?.(ev); }}
       onDragEnd={() => onDragEnd?.()}
       onClick={(e) => { e.stopPropagation(); onClick?.(ev); }}
-      className={`absolute rounded-[12px] px-2 ${bajo ? 'py-0.5' : 'py-1'} text-left overflow-hidden border shadow-xs hover:shadow-card transition-[transform,box-shadow] z-10 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
+      className={`absolute rounded-[10px] sm:rounded-[12px] px-[3px] sm:px-2 ${bajo ? 'py-0.5' : 'py-1'} text-left overflow-hidden border shadow-xs hover:shadow-card transition-[transform,box-shadow] z-10 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
       style={{
         top, height, background: tint, borderColor: solid, borderStyle: ev.pending ? 'dashed' : 'solid',
         left: `calc(${leftPct}% + ${GUTTER}px)`,
@@ -112,9 +112,9 @@ function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDr
           )}
         </span>
       ) : (
-      <span className="block h-full" style={{ borderLeft: `3px solid ${solid}`, paddingLeft: 6 }}>
+      <span className="block h-full pl-[3px] sm:pl-1.5" style={{ borderLeft: `3px solid ${solid}` }}>
         <span
-          className="block text-[11px] font-semibold leading-[14px] break-words whitespace-normal"
+          className="block text-[10px] sm:text-[11px] font-semibold leading-[13px] sm:leading-[14px] whitespace-normal [hyphens:auto] [overflow-wrap:anywhere] sm:[overflow-wrap:break-word]"
           style={{ color: solid, ...clampStyle(titleLines) }}
         >
           {ev.mant && <IconoMant />}{seRepite(ev) && <IconoRepite />}{ev.title}
@@ -543,14 +543,16 @@ function BarraVariosDias({ seg, isDark, onClick, style }) {
   );
 }
 
-function TimeRail({ offset = 0 }) {
+function TimeRail({ offset = 0, top = 34 }) {
   const hours = [];
   for (let h = START_HOUR; h <= END_HOUR; h++) hours.push(h);
   return (
-    <div className="w-12 shrink-0" style={{ paddingTop: 34 + offset }}>
+    <div className="w-7 sm:w-12 shrink-0" style={{ paddingTop: top + offset }}>
       {hours.map((h) => (
         <div key={h} style={{ height: HOUR_H }} className="relative">
-          <span className="absolute -top-2 right-2 text-[10px] text-muted-foreground">{fmtHora(`${String(h).padStart(2, '0')}:00`, { corto: true })}</span>
+          {/* teléfono: «9a», «12p» para que quepan los 7 días */}
+          <span className="absolute -top-2 right-1 text-[10px] font-medium text-muted-foreground sm:hidden">{h % 12 || 12}{h < 12 ? 'a' : 'p'}</span>
+          <span className="absolute -top-2 right-2 hidden text-[10px] text-muted-foreground sm:inline">{fmtHora(`${String(h).padStart(2, '0')}:00`, { corto: true })}</span>
         </div>
       ))}
     </div>
@@ -568,7 +570,7 @@ function ColumnResizeHandle({ onResizeStart, onResetPair }) {
       role="separator"
       aria-orientation="vertical"
       title="Arrastra para ajustar el ancho \u00b7 doble clic para restablecer"
-      className="absolute top-0 right-0 translate-x-1/2 w-3 h-full cursor-col-resize z-20 group"
+      className="absolute top-0 right-0 translate-x-1/2 w-3 h-full cursor-col-resize z-20 group hidden sm:block"
       style={{ touchAction: 'none' }}
     >
       <div className="mx-auto h-full w-[2px] rounded-full bg-transparent group-hover:bg-primary/60 transition-colors" />
@@ -653,7 +655,7 @@ function useResizableColumns(gridRef, numCols) {
   return { colWidths, startResize, resetPair, resetAll };
 }
 
-export const WeekView = React.forwardRef(function WeekView({ anchor, activities, onEventClick, onSlotClick, onEventMove, onNuevoEnDia, tareas = [], onTareaClick }, ref) {
+export const WeekView = React.forwardRef(function WeekView({ anchor, activities, onEventClick, onSlotClick, onEventMove, onNuevoEnDia, tareas = [], onTareaClick, onElegirDia }, ref) {
   const { isDark } = useTheme();
   const [dragEv, setDragEv] = React.useState(null);
   const [grupo, setGrupo] = React.useState(null); // { dia, evs } de la hoja abierta
@@ -679,24 +681,43 @@ export const WeekView = React.forwardRef(function WeekView({ anchor, activities,
   const maxTareas = Math.max(0, ...days.map((d) => tareasDeDia(tareas, ymd(d)).length));
   const bandaH = maxTareas > 0 ? maxTareas * CHIP_TAREA_H + 4 : 0;
 
+  // Teléfono: caben lunes a viernes; sábado y domingo se ven deslizando de lado.
+  // Si el día elegido (o hoy) cae en fin de semana, se desliza solo hasta él.
+  const scrollRef = React.useRef(null);
+  const diaVisible = ymd(onElegirDia ? anchor : new Date());
+  React.useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const idx = days.findIndex((d) => ymd(d) === diaVisible);
+    el.scrollLeft = idx >= 5 ? el.scrollWidth : 0;
+  }, [diaVisible, days.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div className="flex overflow-x-auto no-scrollbar">
-      <TimeRail offset={bandaH} />
+    <div className="flex">
+      <TimeRail offset={bandaH} top={44} />
+      <div ref={scrollRef} className="flex-1 min-w-0 overflow-x-auto no-scrollbar snap-x sm:snap-none" data-testid="semana-scroll">
       <div
         ref={gridRef}
-        className="relative flex-1 grid min-w-[640px]"
-        style={{ gridTemplateColumns: colWidths.map((w) => `${w}%`).join(' ') }}
+        className="relative grid min-w-[var(--ancho-movil)] sm:min-w-[640px]"
+        style={{ gridTemplateColumns: colWidths.map((w) => `${w}%`).join(' '), '--ancho-movil': `${days.length * 20}%` }}
       >
         {days.map((day, i) => {
           const ds = ymd(day);
           const dayEvents = activities.filter((a) => ocupaDia(a, ds));
           const isToday = ds === todayStr;
+          // día elegido (el de la fecha de la Agenda): número relleno y su columna celeste
+          const elegido = !!onElegirDia && ds === ymd(anchor);
+          const pasado = ds < todayStr;
           return (
-            <div key={ds} className="relative border-l first:border-l-0">
-              <div className="h-[34px] flex flex-col items-center justify-center sticky top-0">
-                <span className="text-[10px] font-medium text-muted-foreground">{DIAS_CORTO[day.getDay()]}</span>
-                <span className={`text-xs font-semibold grid place-items-center h-6 w-6 rounded-full ${isToday ? 'bg-[#1e395e] text-white' : 'text-foreground'}`}>{day.getDate()}</span>
-              </div>
+            <div key={ds} className={`relative border-l first:border-l-0 ${elegido ? 'bg-[rgba(0,165,223,0.07)]' : ''}`}>
+              <button type="button" onClick={() => onElegirDia?.(day)} disabled={!onElegirDia}
+                className="h-[44px] w-full flex flex-col items-center justify-center gap-0.5 sticky top-0 disabled:cursor-default" data-testid="semana-dia">
+                <span className={`text-[10px] font-semibold uppercase ${isToday ? 'text-[#ec5a2a]' : 'text-muted-foreground'}`}>{isToday ? 'Hoy' : DIAS_CORTO[day.getDay()]}</span>
+                <span className={`grid h-7 w-7 place-items-center rounded-full text-[13px] font-bold ${
+                  elegido || (isToday && !onElegirDia) ? 'bg-[#1e395e] text-white dark:bg-[#3cbef6] dark:text-[#0a1220]'
+                    : isToday ? 'ring-2 ring-[#00a5df] text-[#00a5df]'
+                      : pasado ? 'text-muted-foreground' : 'text-foreground'}`}>{day.getDate()}</span>
+              </button>
               {bandaH > 0 && (
                 <div className="space-y-0.5 border-b px-0.5 py-0.5" style={{ height: bandaH }}>
                   {tareasDeDia(tareas, ds).map((t) => <ChipTarea key={t.id} t={t} onClick={onTareaClick} />)}
@@ -718,6 +739,7 @@ export const WeekView = React.forwardRef(function WeekView({ anchor, activities,
             </div>
           );
         })}
+      </div>
       </div>
       <PanelGrupo grupo={grupo} isDark={isDark} onClose={cerrarGrupo} onPick={(ev) => onEventClick?.(ev)} onNuevo={onNuevoEnDia} />
     </div>

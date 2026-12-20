@@ -79,6 +79,43 @@ function DetalleSolicitud({ r, onAprobar, onRechazar }) {
   );
 }
 
+// Detalle de una solicitud ya revisada (Historial): quién, fechas, motivo y quién la autorizó o rechazó
+const fechaHora = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${DIA_CORTO[d.getDay()]} ${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}, ${d.toLocaleTimeString('es-HN', { hour: 'numeric', minute: '2-digit' })}`;
+};
+function DetalleRevisada({ r }) {
+  const aprobada = r.status === 'approved';
+  const st = STATUS[r.status] || STATUS.approved;
+  return (
+    <div className="space-y-4" data-testid="historial-detalle">
+      <div className="flex items-center gap-3">
+        <Avatar className="h-12 w-12 border"><AvatarImage src={r.user_avatar} /><AvatarFallback>{r.user_name?.[0]}</AvatarFallback></Avatar>
+        <div className="flex-1 min-w-0">
+          <p className="font-heading text-lg font-semibold truncate">{r.user_name}</p>
+          {(r.position || r.area) && <p className="text-sm text-muted-foreground truncate">{[r.position, r.area].filter(Boolean).join(' · ')}</p>}
+        </div>
+        <TipoChip type={r.type} />
+      </div>
+      <FranjaFechas r={r} />
+      {r.reason && (
+        <div><span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Motivo</span><p className="text-sm mt-0.5 break-words">{r.reason}</p></div>
+      )}
+      <div className="rounded-xl border p-3.5 space-y-1.5">
+        <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ color: st.color, background: st.bg }}>
+          {aprobada ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}{aprobada ? 'Autorizada' : 'Rechazada'}
+        </span>
+        <p className="text-sm"><span className="text-muted-foreground">{aprobada ? 'Autorizó' : 'Rechazó'}:</span> <span className="font-medium">{r.reviewed_by_name || '—'}</span></p>
+        {fechaHora(r.reviewed_at) && <p className="text-sm"><span className="text-muted-foreground">El:</span> {fechaHora(r.reviewed_at)}</p>}
+        {r.review_comment && <p className="text-sm break-words"><span className="text-muted-foreground">Comentario:</span> «{r.review_comment}»</p>}
+      </div>
+      {fechaHora(r.created_at) && <p className="text-xs text-muted-foreground">Solicitada el {fechaHora(r.created_at)}</p>}
+    </div>
+  );
+}
+
 // PC (lg en adelante): lista y detalle lado a lado; en el teléfono el detalle sale en una hoja
 const esPC = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
 
@@ -166,6 +203,7 @@ function Historial() {
   const [datos, setDatos] = useState(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState(false);
+  const [detalle, setDetalle] = useState(null); // fila tocada: abre su detalle
 
   useEffect(() => {
     let vivo = true;
@@ -216,7 +254,7 @@ function Historial() {
             {items.map((r) => {
               const n = diasDe(r);
               return (
-                <div key={r.id} className="flex items-center gap-3 px-4 py-3 border-t first:border-t-0" data-testid="historial-item">
+                <button type="button" key={r.id} onClick={() => setDetalle(r)} className="w-full text-left flex items-center gap-3 px-4 py-3 border-t first:border-t-0 hover:bg-muted/50 active:bg-muted transition-colors" data-testid="historial-item">
                   <Avatar className="h-10 w-10 border shrink-0"><AvatarImage src={r.user_avatar} /><AvatarFallback>{r.user_name?.[0]}</AvatarFallback></Avatar>
                   <span className="flex-1 min-w-0">
                     <span className="block font-medium truncate">{r.user_name}</span>
@@ -233,12 +271,28 @@ function Historial() {
                     <span className="block font-heading font-semibold leading-tight tabular-nums">{n}</span>
                     <span className="text-[11px] text-muted-foreground">{n === 1 ? 'día' : 'días'}</span>
                   </span>
-                </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </button>
               );
             })}
           </div>
         </section>
       ))}
+
+      {/* detalle: hoja desde abajo en el teléfono, ventana en computadora */}
+      <Sheet open={!!detalle && !esPC()} onOpenChange={(o) => { if (!o) setDetalle(null); }}>
+        <SheetContent side="bottom" className="rounded-t-[22px] px-4 pb-6 pt-3 max-h-[88vh] overflow-y-auto">
+          <div className="mx-auto mb-7 h-1 w-10 rounded-full bg-border" />
+          <SheetTitle className="sr-only">Solicitud de {detalle?.user_name}</SheetTitle>
+          {detalle && <DetalleRevisada r={detalle} />}
+        </SheetContent>
+      </Sheet>
+      <Dialog open={!!detalle && esPC()} onOpenChange={(o) => { if (!o) setDetalle(null); }}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader><DialogTitle>Detalle de la solicitud</DialogTitle></DialogHeader>
+          {detalle && <DetalleRevisada r={detalle} />}
+        </DialogContent>
+      </Dialog>
     </motion.div>
   );
 }

@@ -212,7 +212,7 @@ async def history(year: Optional[int] = None, user=Depends(require_vacaciones_ac
     q = {**base, 'start_date': {'$gte': f'{year:04d}-01-01', '$lte': f'{year:04d}-12-31'}}
     campos = {'_id': 0, 'id': 1, 'user_id': 1, 'user_name': 1, 'user_avatar': 1, 'position': 1, 'area': 1,
               'start_date': 1, 'end_date': 1, 'type': 1, 'status': 1, 'reviewed_by_name': 1, 'reviewed_at': 1,
-              'review_comment': 1}
+              'review_comment': 1, 'reason': 1, 'created_at': 1}
     rows = await db.vacation_requests.find(q, campos).sort([('start_date', -1), ('created_at', -1)]).to_list(3000)
     return {'anio': year, 'anios': anios, 'solicitudes': serialize_doc(rows)}
 

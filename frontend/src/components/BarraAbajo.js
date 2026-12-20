@@ -17,8 +17,15 @@ export default function BarraAbajo({ onMas, onIr, menuAbierto = false }) {
     puedeVerTareas(user) && { to: '/tareas', label: 'Tareas', icon: ListChecks },
   ].filter(Boolean);
 
-  const clase = (activa) => `flex min-w-0 flex-col items-center justify-center gap-[3px] text-[11px] transition-colors ${
+  const clase = (activa) => `flex min-w-0 flex-col items-center justify-center gap-[2px] text-[11px] transition-colors ${
     activa ? 'font-bold text-[#1e395e] dark:text-[#3cbef6]' : 'font-medium text-muted-foreground'}`;
+
+  // el ícono del botón activo lleva una pastilla de color detrás, para que se note dónde estás
+  const icono = (Icono, activa) => (
+    <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors ${activa ? 'bg-[rgba(0,165,223,0.18)] dark:bg-[rgba(60,190,246,0.22)]' : ''}`}>
+      <Icono className="h-[22px] w-[22px]" strokeWidth={activa ? 2.2 : 1.8} />
+    </span>
+  );
 
   return (
     <nav aria-label="Navegación principal" data-testid="barra-abajo"
@@ -27,11 +34,11 @@ export default function BarraAbajo({ onMas, onIr, menuAbierto = false }) {
       <div className="grid h-16" style={{ gridTemplateColumns: `repeat(${items.length + 1}, minmax(0, 1fr))` }}>
         {items.map(({ to, label, icon: Icono, fin }) => (
           <NavLink key={to} to={to} end={fin} onClick={onIr} className={({ isActive }) => clase(isActive && !menuAbierto)} data-testid={`barra-abajo-${label.toLowerCase()}`}>
-            {({ isActive }) => (<><Icono className="h-[22px] w-[22px]" strokeWidth={isActive && !menuAbierto ? 2.2 : 1.8} /><span className="truncate">{label}</span></>)}
+            {({ isActive }) => (<>{icono(Icono, isActive && !menuAbierto)}<span className="truncate">{label}</span></>)}
           </NavLink>
         ))}
         <button type="button" onClick={onMas} className={clase(menuAbierto)} aria-label="Menú" aria-expanded={menuAbierto} data-testid="barra-abajo-mas">
-          <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={menuAbierto ? 2.2 : 1.8} /><span>Más</span>
+          {icono(MoreHorizontal, menuAbierto)}<span>Más</span>
         </button>
       </div>
     </nav>

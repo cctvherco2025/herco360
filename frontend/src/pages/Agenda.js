@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { canAccessVacaciones } from '@/lib/constants';
-import { fullDateEs, capitalize, ymd, MESES, MESES_CORTO, fmtHora } from '@/lib/time';
+import { fullDateEs, capitalize, ymd, MESES, MESES_CORTO, DIAS, fmtHora } from '@/lib/time';
 import ActivityModal from '@/components/ActivityModal';
 import { confirmar } from '@/components/ConfirmDialog';
 import { opcionesAlcance } from '@/lib/alcance';
@@ -249,6 +249,21 @@ export default function Agenda() {
     const s = startOfWeek(anchor); const e = addDays(s, 6);
     return `${s.getDate()} ${MESES_CORTO[s.getMonth()]} - ${e.getDate()} ${MESES_CORTO[e.getMonth()]} ${e.getFullYear()}`;
   };
+  // Teléfono: rango corto al centro («14 – 20 dic 2026», «Domingo 20 dic 2026»)
+  const rangoCorto = () => {
+    if (view === 'Mes') return `${capitalize(MESES[anchor.getMonth()])} ${anchor.getFullYear()}`;
+    if (view === 'Día') return `${capitalize(DIAS[anchor.getDay()])} ${anchor.getDate()} ${MESES_CORTO[anchor.getMonth()]} ${anchor.getFullYear()}`;
+    const s = startOfWeek(anchor); const e = addDays(s, 6);
+    const ini = s.getMonth() === e.getMonth() ? `${s.getDate()}` : `${s.getDate()} ${MESES_CORTO[s.getMonth()]}`;
+    return `${ini} – ${e.getDate()} ${MESES_CORTO[e.getMonth()]} ${e.getFullYear()}`;
+  };
+  // ¿lo que se ve incluye hoy? (si no, sale el botón «Hoy» en el teléfono)
+  const veHoy = (() => {
+    const h = new Date();
+    if (view === 'Mes') return h.getMonth() === anchor.getMonth() && h.getFullYear() === anchor.getFullYear();
+    if (view === 'Día') return ymd(h) === ymd(anchor);
+    return ymd(startOfWeek(h)) === ymd(startOfWeek(anchor));
+  })();
   const move = (dir) => {
     if (view === 'Mes') setAnchor(new Date(anchor.getFullYear(), anchor.getMonth() + dir, 1));
     else if (view === 'Día') setAnchor(addDays(anchor, dir));
@@ -257,7 +272,7 @@ export default function Agenda() {
 
   return (
     <div className="max-w-[1320px] mx-auto pt-2">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+      <div className="hidden lg:flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
   <div>
     <h1 className="font-heading text-2xl sm:text-3xl font-semibold">Agenda</h1>
     <p className="text-muted-foreground text-sm mt-0.5">Gestiona las actividades y reuniones de tu equipo</p>
@@ -271,10 +286,26 @@ export default function Agenda() {
     <Button onClick={openNew} className="rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white flex-1 sm:flex-none" data-testid="agenda-new-activity-button"><Plus className="h-4 w-4 mr-1" /> Nueva actividad</Button>
   </div>
 </div>
+      {/* Teléfono y tableta: título, fechas al centro con «Hoy» y Día/Semana/Mes a lo ancho */}
+      <div className="lg:hidden mb-4" data-testid="agenda-barra-telefono">
+        <h1 className="font-heading text-[26px] font-bold leading-tight text-foreground">Agenda</h1>
+        <div className="mt-2 flex items-center gap-1">
+          <button onClick={() => move(-1)} aria-label="Anterior" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-foreground active:bg-muted"><ChevronLeft className="h-5 w-5" /></button>
+          <span className="min-w-0 flex-1 truncate text-center font-heading text-[17px] font-bold text-foreground">{rangoCorto()}</span>
+          <button onClick={() => move(1)} aria-label="Siguiente" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-foreground active:bg-muted"><ChevronRight className="h-5 w-5" /></button>
+          <button onClick={() => setAnchor(new Date())} data-testid="agenda-hoy-telefono"
+            className={`ml-1 h-9 shrink-0 rounded-full border bg-card px-4 text-sm font-semibold ${veHoy ? 'text-muted-foreground' : 'text-[#00a5df] border-[#00a5df]/40'}`}>Hoy</button>
+        </div>
+        <div className="mt-3 grid grid-cols-3 rounded-2xl bg-muted p-1">
+          {['Día', 'Semana', 'Mes'].map((v) => (
+            <button key={v} onClick={() => setView(v)} className={`h-10 rounded-xl text-[15px] transition-colors ${view === v ? 'bg-card font-semibold text-foreground shadow-sm' : 'font-medium text-muted-foreground'}`}>{v}</button>
+          ))}
+        </div>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-          className="lg:col-span-3 rounded-[18px] bg-card border shadow-card p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          className="lg:col-span-3 rounded-[18px] bg-card border shadow-card p-2 sm:p-5">
+          <div className="hidden lg:flex flex-wrap items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1 rounded-xl border bg-card p-1">
                 <button onClick={() => move(-1)} className="p-1.5 rounded-lg hover:bg-muted" data-testid="agenda-prev"><ChevronLeft className="h-4 w-4" /></button>
@@ -298,7 +329,7 @@ export default function Agenda() {
             </div>
           )}
           <div className="overflow-hidden">
-            {view === 'Semana' && <WeekView anchor={anchor} activities={enCalendario} onEventClick={openEvent} onSlotClick={(ds, t) => openNew(ds, t)} onEventMove={moveEvent} onNuevoEnDia={(ds) => openNew(ds)} tareas={tareasVista} onTareaClick={(t) => navTareas(`/tareas/${t.id}`)} />}
+            {view === 'Semana' && <WeekView anchor={anchor} onElegirDia={setAnchor} activities={enCalendario} onEventClick={openEvent} onSlotClick={(ds, t) => openNew(ds, t)} onEventMove={moveEvent} onNuevoEnDia={(ds) => openNew(ds)} tareas={tareasVista} onTareaClick={(t) => navTareas(`/tareas/${t.id}`)} />}
             {view === 'Día' && <DayView anchor={anchor} activities={enCalendario} onEventClick={openEvent} onSlotClick={(ds, t) => openNew(ds, t)} onEventMove={moveEvent} onNuevoEnDia={(ds) => openNew(ds)} tareas={tareasVista} onTareaClick={(t) => navTareas(`/tareas/${t.id}`)} />}
             {view === 'Mes' && <MonthView anchor={anchor} activities={enCalendario} onEventClick={openEvent} onSlotClick={(ds) => openNew(ds)} onEventMove={moveEvent} tareas={tareasVista} onTareaClick={(t) => navTareas(`/tareas/${t.id}`)} />}
           </div>
@@ -403,6 +434,12 @@ export default function Agenda() {
       <MantResumen m={mantSel} ahora={mants.ahora} onClose={() => setMantSel(null)}
         onIr={(m) => { setMantSel(null); navTareas(rutaMant(m)); }} />
       <ActivityModal open={modalOpen} onOpenChange={setModalOpen} activity={editing} defaultDate={pendingDate} defaultTime={pendingTime} onSaved={load} />
+      {/* Teléfono: «+» flotante para crear (los botones de arriba solo van en computadora) */}
+      <button type="button" onClick={() => openNew(view === 'Día' ? ymd(anchor) : undefined)} aria-label="Nueva actividad" data-testid="agenda-fab-nueva"
+        style={{ bottom: 'calc(var(--barra-abajo, 0px) + 20px)' }}
+        className="lg:hidden fixed right-5 z-40 grid h-14 w-14 place-items-center rounded-[18px] bg-[#1e395e] text-white shadow-[0_10px_24px_rgba(30,57,94,0.35)] active:scale-95 dark:bg-[#3cbef6] dark:text-[#0a1220]">
+        <Plus className="h-6 w-6" />
+      </button>
     </div>
   );
 }

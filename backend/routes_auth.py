@@ -151,6 +151,13 @@ async def change_password(data: ChangePasswordInput, user=Depends(get_current_us
     return {'message': 'Contraseña actualizada'}
 
 
+@router.post('/renovar')
+async def renovar(user=Depends(get_current_user)):
+    """Token nuevo (otros JWT_EXPIRE_DAYS días) para quien ya tiene sesión: la web lo
+    pide una vez al día, así la sesión no vence mientras se use."""
+    return {'token': create_access_token(user['id'])}
+
+
 @router.get('/me')
 async def me(user=Depends(get_current_user)):
     import acceso

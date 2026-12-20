@@ -21,7 +21,10 @@ db = client[os.environ['DB_NAME']]
 # ---- Security config ----
 JWT_SECRET = os.environ.get('JWT_SECRET', 'herco360-super-secret-key-change-me')
 JWT_ALGORITHM = 'HS256'
-JWT_EXPIRE_DAYS = 7
+# Sesión larga, como en las apps del teléfono: dura 60 días y la web la renueva
+# sola una vez al día mientras la persona la use (POST /api/auth/renovar), así
+# que solo se cierra si alguien pasa 60 días sin entrar o cierra sesión.
+JWT_EXPIRE_DAYS = int(os.environ.get('JWT_EXPIRE_DAYS', '60'))
 
 security = HTTPBearer(auto_error=True)
 

@@ -5,6 +5,11 @@ import { setTimeFormat } from '@/lib/time';
 const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
 
+// Fecha (ms) en que se emitió el token, leída de adentro del token
+const emitidoEl = (token) => {
+  try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).iat * 1000; } catch { return 0; }
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -12,16 +17,28 @@ export const AuthProvider = ({ children }) => {
   const loadMe = useCallback(async () => {
     const token = localStorage.getItem('herco_token');
     if (!token) { setLoading(false); return; }
+    let reintentar = false;
     try {
       const { data } = await api.get('/auth/me');
       setUser(data);
+      // sesión larga: si el token tiene más de un día, se pide uno nuevo (dura otros 60 días)
+      if (Date.now() - emitidoEl(token) > 24 * 3600 * 1000) {
+        api.post('/auth/renovar').then(({ data: r }) => { if (r?.token) localStorage.setItem('herco_token', r.token); }).catch(() => {});
+      }
     } catch (e) {
-      localStorage.removeItem('herco_token');
-      setUser(null);
+      // solo se cierra la sesión si el servidor dice que el token ya no vale (401);
+      // si no hay internet o el servidor se está reiniciando, se queda la sesión
+      if (e?.response?.status === 401) {
+        localStorage.removeItem('herco_token');
+        setUser(null);
+      } else {
+        reintentar = true; // sigue "cargando" y vuelve a probar en 5 s
+      }
     } finally {
-      setLoading(false);
+      if (reintentar) setTimeout(loadMe, 5000);
+      else setLoading(false);
     }
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { loadMe(); }, [loadMe]);
   useEffect(() => { setTimeFormat(user?.time_format || '24h'); }, [user]);
