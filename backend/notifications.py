@@ -50,6 +50,7 @@ NOTIFICATION_META = {
     'usuario_aprobado': {'title': 'Cuenta aprobada', 'icon': 'UserCheck', 'color': '#16a34a'},
     'actividad_asignada': {'title': 'Nueva actividad asignada', 'icon': 'CalendarPlus', 'color': '#00a5df'},
     'actividad_recordatorio': {'title': 'Recordatorio de actividad', 'icon': 'Clock', 'color': '#00a5df'},
+    'agenda_manana': {'title': 'Tu agenda de mañana', 'icon': 'CalendarDays', 'color': '#1e395e'},
     'participacion_rechazada': {'title': 'Participación rechazada', 'icon': 'UserX', 'color': '#dc2626'},
     'sala_reservada': {'title': 'Sala de Juntas reservada', 'icon': 'Bookmark', 'color': '#00a5df'},
     'sala_cancelada': {'title': 'Reserva cancelada', 'icon': 'Ban', 'color': '#8a8b8b'},

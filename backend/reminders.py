@@ -25,6 +25,7 @@ import promo_plazos
 import tareas
 import mantenimiento
 import formularios_asignaciones
+import aviso_noche
 
 logger = logging.getLogger("reminders")
 
@@ -203,6 +204,13 @@ async def _loop() -> None:
             raise
         except Exception as e:  # pragma: no cover
             logger.warning(f"formularios error: {e}")
+        # Domingo a jueves, 8:00 p. m.: «Revisa tus actividades para mañana»
+        try:
+            await aviso_noche.revisar()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # pragma: no cover
+            logger.warning(f"aviso de la noche error: {e}")
         await asyncio.sleep(POLL_SECONDS)
 
 
