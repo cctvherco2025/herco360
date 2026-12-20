@@ -6,7 +6,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { esSuperAdmin } from '@/lib/constants';
 import { useMenuItems } from '@/components/Sidebar';
-import { Gorrito, useNavidad } from '@/components/Navidad';
+import { Gorrito, Nieve, useNavidad } from '@/components/Navidad';
+import Estrellas from '@/components/Estrellas';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 // Pantalla «Menú» del teléfono (como la de Facebook): se abre con «Más» de la barra
@@ -51,30 +52,38 @@ export default function MenuPantalla({ onCerrar }) {
       initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.18 }}
       className="lg:hidden fixed inset-x-0 top-0 z-[41] overflow-y-auto bg-background"
       style={{ bottom: 'var(--barra-abajo, 0px)' }}>
-      <div className="mx-auto max-w-xl px-4 pb-6 pt-[calc(env(safe-area-inset-top,0px)+16px)]">
-        <h1 className="mb-3 text-2xl font-bold text-foreground">Menú</h1>
+      {/* franja azul con cielo estrellado (como la barra de arriba y el login) */}
+      <div className="relative isolate overflow-hidden bg-[radial-gradient(120%_140%_at_70%_0%,#2a4f7f_0%,#1e395e_45%,#142a47_100%)] pb-10 pt-[calc(env(safe-area-inset-top,0px)+16px)]">
+        <Estrellas cantidad={60} brillantes={5} semilla={11} />
+        {navidad && <Nieve copos={18} />}
+        <div className="relative mx-auto max-w-xl px-4">
+          <h1 className="mb-7 text-2xl font-bold text-white">Menú</h1>
 
-        {/* persona */}
-        <div className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs">
-          <span className="relative shrink-0">
-            {navidad && <Gorrito className="left-1/2 -top-[24px] h-[34px] w-[46px] -translate-x-1/2" />}
-            <Avatar className="h-12 w-12 border">
-              <AvatarImage src={user?.avatar_url} alt={user?.name} />
-              <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
-            </Avatar>
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold text-foreground">{user?.name}</p>
-            <p className="truncate text-xs text-[#00a5df]">{esSuperAdmin(user) ? 'Super admin' : user?.role === 'admin' ? 'Administrador' : user?.position || 'Usuario'}</p>
+          {/* persona */}
+          <div className="flex items-center gap-3">
+            <span className="relative shrink-0">
+              {navidad && <Gorrito className="left-1/2 -top-[24px] h-[34px] w-[46px] -translate-x-1/2" />}
+              <Avatar className="h-12 w-12 ring-2 ring-white/70">
+                <AvatarImage src={user?.avatar_url} alt={user?.name} />
+                <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
+              </Avatar>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[16px] font-semibold text-white">{user?.name}</p>
+              <p className="truncate text-xs text-[#8fd3f5]">{esSuperAdmin(user) ? 'Super admin' : user?.role === 'admin' ? 'Administrador' : user?.position || 'Usuario'}</p>
+            </div>
           </div>
+
+          <button type="button" onClick={() => ir('/agenda?new=1')} data-testid="menu-pantalla-nueva"
+            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white text-sm font-semibold text-[#1e395e] shadow-card active:scale-[0.98]">
+            <Plus className="h-4 w-4" /> Nueva actividad
+          </button>
         </div>
+      </div>
 
-        <button type="button" onClick={() => ir('/agenda?new=1')} data-testid="menu-pantalla-nueva"
-          className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1e395e] text-sm font-semibold text-white shadow-card active:scale-[0.98]">
-          <Plus className="h-4 w-4" /> Nueva actividad
-        </button>
-
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
+      <div className="relative z-10 -mt-6 rounded-t-[28px] bg-background">
+      <div className="mx-auto max-w-xl px-4 pb-6 pt-5">
+        <div className="grid grid-cols-2 gap-2.5">
           {sueltos.map((it) => <Cuadro key={it.to} item={it} onIr={ir} />)}
         </div>
 
@@ -98,6 +107,7 @@ export default function MenuPantalla({ onCerrar }) {
             <LogOut className="h-[18px] w-[18px]" /> Cerrar sesión
           </button>
         </div>
+      </div>
       </div>
     </motion.div>
   );

@@ -680,7 +680,7 @@ export default function Dashboard() {
       <div className="space-y-3.5 pb-24 pt-1" data-testid="inicio-movil">
         <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
           className={`relative isolate overflow-hidden rounded-[22px] border bg-card px-5 pb-5 shadow-card ${navidad ? 'pt-8' : 'pt-5'}`}>
-          {navidad && <Nieve copos={8} />}
+          {navidad && <Nieve copos={22} />}
           {navidad && <Luces />}
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
@@ -768,7 +768,7 @@ export default function Dashboard() {
       <div className="mx-auto max-w-[1400px] space-y-5 pt-1" data-testid="inicio-pc">
         <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
           className={`relative isolate overflow-hidden rounded-[22px] border bg-card px-7 pb-6 shadow-card ${navidad ? 'pt-9' : 'pt-6'}`}>
-          {navidad && <Nieve copos={14} />}
+          {navidad && <Nieve copos={32} />}
           {navidad && <Luces focos={22} />}
           <div className="flex items-center gap-6">
             <div className="min-w-0">

@@ -5,7 +5,8 @@ import { Search, Bell, Moon, Sun, Menu, Check, ChevronDown, Settings, LogOut, Ca
 import { toast } from 'sonner';
 import { subirFotoPerfil, tieneFoto } from '@/components/FotoPerfil';
 import api from '@/lib/api';
-import { Gorrito, Nieve, useNavidad } from '@/components/Navidad';
+import { Gorrito, useNavidad } from '@/components/Navidad';
+import Estrellas from '@/components/Estrellas';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { timeAgoEs } from '@/lib/time';
@@ -72,15 +73,16 @@ export default function Header({ onMenuClick }) {
   return (
     <header className="sticky top-0 z-30 px-4 sm:px-6 pt-4 pb-2 bg-background/60 backdrop-blur-xl">
       <input ref={fotoInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" onChange={elegirFoto} data-testid="header-foto-input" />
-      <div className="relative isolate glass rounded-[18px] border shadow-card px-3 sm:px-4 py-2.5 flex items-center gap-2">
-        {navidad && <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[18px]"><Nieve copos={14} /></div>}
+      {/* barra azul HERCO, como el login: solo cielo estrellado (la nieve va en lo blanco) e iconos en blanco */}
+      <div className="relative isolate rounded-[18px] bg-[#1e395e] shadow-card px-3 sm:px-4 py-2.5 flex items-center gap-2 dark:bg-[#16304f] dark:ring-1 dark:ring-white/10">
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[18px] bg-[radial-gradient(120%_140%_at_70%_0%,#2a4f7f_0%,#1e395e_45%,#142a47_100%)]"><Estrellas cantidad={50} brillantes={4} /></div>
         {/* Sin 3 rayitas en el teléfono: el menú se abre con «Más» de la barra de abajo */}
 
         {/* Teléfono: logo de HERCO y lupa (la barra de búsqueda solo va en computadora) */}
         <Logo size="sm" className="lg:hidden shrink-0 ml-1" />
         <span className="flex-1 lg:hidden" />
         <button type="button" onClick={() => setBuscarPantalla(true)} aria-label="Buscar" data-testid="header-lupa"
-          className="lg:hidden p-2.5 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
+          className="lg:hidden p-2.5 rounded-xl hover:bg-white/10 text-white/90 transition-colors">
           <Search className="h-5 w-5" />
         </button>
         <AnimatePresence>{buscarPantalla && <BuscarPantalla onCerrar={() => setBuscarPantalla(false)} />}</AnimatePresence>
@@ -89,7 +91,7 @@ export default function Header({ onMenuClick }) {
         <Popover open={searchOpen} onOpenChange={setSearchOpen}>
           <PopoverTrigger asChild>
             <button data-testid="topbar-global-search"
-  className="hidden lg:flex flex-1 min-w-0 max-w-md lg:max-w-none items-center gap-2 rounded-xl border bg-card/60 px-3 h-10 text-sm text-muted-foreground hover:bg-card transition-colors">
+  className="hidden lg:flex flex-1 min-w-0 max-w-md lg:max-w-none items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 h-10 text-sm text-white/75 hover:bg-white/15 transition-colors">
               <span className="truncate">Buscar actividades, usuarios…</span>
             </button>
           </PopoverTrigger>
@@ -145,7 +147,7 @@ export default function Header({ onMenuClick }) {
         {/* Notifications */}
         <Popover open={notifOpen} onOpenChange={setNotifOpen}>
           <PopoverTrigger asChild>
-            <button data-testid="topbar-notifications-button" data-tour="campana" className="relative p-2.5 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
+            <button data-testid="topbar-notifications-button" data-tour="campana" className="relative p-2.5 rounded-xl hover:bg-white/10 text-white/90 transition-colors">
               <Bell className="h-5 w-5" />
               {unread > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ec9032] text-white text-[10px] font-bold grid place-items-center">{unread}</span>
@@ -184,7 +186,7 @@ export default function Header({ onMenuClick }) {
         </Popover>
 
         {/* Theme toggle */}
-        <button onClick={toggleTheme} data-testid="topbar-theme-toggle" className="hidden lg:block p-2.5 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
+        <button onClick={toggleTheme} data-testid="topbar-theme-toggle" className="hidden lg:block p-2.5 rounded-xl hover:bg-white/10 text-white/90 transition-colors">
           <AnimatePresence mode="wait" initial={false}>
             <motion.span key={isDark ? 'd' : 'l'} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.2 }} className="block">
               {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
@@ -195,13 +197,13 @@ export default function Header({ onMenuClick }) {
         {/* Avatar menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button data-testid="topbar-avatar-menu" className="flex items-center gap-2 rounded-xl hover:bg-muted py-1 pl-1 pr-2 transition-colors">
+            <button data-testid="topbar-avatar-menu" className="flex items-center gap-2 rounded-xl hover:bg-white/10 py-1 pl-1 pr-2 transition-colors">
               <span className="relative shrink-0">
                 {navidad && <Gorrito />}
                 <Avatar className="h-8 w-8 border"><AvatarImage src={user?.avatar_url} /><AvatarFallback>{user?.name?.[0]}</AvatarFallback></Avatar>
               </span>
-              <span className="hidden sm:block text-sm font-medium text-foreground max-w-[120px] truncate">{user?.name}</span>
-              <ChevronDown className="hidden sm:block h-4 w-4 text-muted-foreground" />
+              <span className="hidden sm:block text-sm font-medium text-white max-w-[120px] truncate">{user?.name}</span>
+              <ChevronDown className="hidden sm:block h-4 w-4 text-white/70" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 rounded-xl">
