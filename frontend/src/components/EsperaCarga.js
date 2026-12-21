@@ -29,7 +29,7 @@ export function EsqueletoPantalla() {
 }
 
 // pantallas ya mostradas en esta sesión: al volver no se repite el esqueleto
-const vistas = new Set();
+const vistas = new Set((() => { try { return JSON.parse(sessionStorage.getItem('herco_pantallas_vistas')) || []; } catch (err) { return []; } })());
 
 export default function EsperaCarga({ children, clave }) {
   const [listo, setListo] = useState(() => vistas.has(clave));
@@ -49,7 +49,11 @@ export default function EsperaCarga({ children, clave }) {
     const tope = setTimeout(() => { if (vivo) setListo(true); }, 3500);
     return () => { vivo = false; quitar(); clearTimeout(primera); clearTimeout(tope); clearTimeout(espera); };
   }, [clave]);
-  useEffect(() => { if (listo) vistas.add(clave); }, [listo, clave]);
+  useEffect(() => {
+    if (!listo || vistas.has(clave)) return;
+    vistas.add(clave);
+    try { sessionStorage.setItem('herco_pantallas_vistas', JSON.stringify([...vistas])); } catch (err) { /* sin espacio */ }
+  }, [listo, clave]);
   return (
     <div className="relative">
       {!listo && <EsqueletoPantalla />}

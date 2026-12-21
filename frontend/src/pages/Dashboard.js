@@ -579,13 +579,17 @@ function EsqueletoInicio({ movil }) {
 
 // Últimos datos del Inicio en memoria: al volver a la pantalla se muestra
 // enseguida con ellos (sin esqueleto) y se actualiza por detrás.
-const memoria = {};
+// También en sessionStorage: si la app se recarga sola (p. ej. tras una
+// actualización) se muestra enseguida con lo último, sin esqueleto.
+const CLAVE_MEMORIA = 'herco_inicio_memoria';
+const memoria = (() => { try { return JSON.parse(sessionStorage.getItem(CLAVE_MEMORIA)) || {}; } catch (e) { return {}; } })();
+const guardarMemoria = () => { try { sessionStorage.setItem(CLAVE_MEMORIA, JSON.stringify(memoria)); } catch (e) { /* lleno: solo en memoria */ } };
 
 export default function Dashboard() {
   const navidad = useNavidad();
   const { user } = useAuth();
   // otra persona en el mismo navegador: no reutilizar lo guardado
-  if (memoria.uid !== user?.id) { Object.keys(memoria).forEach((k) => delete memoria[k]); memoria.uid = user?.id; }
+  if (memoria.uid !== user?.id) { Object.keys(memoria).forEach((k) => delete memoria[k]); memoria.uid = user?.id; guardarMemoria(); }
   const { isDark } = useTheme();
   const navigate = useNavigate();
   const conAgenda = puede(user, 'agenda'); // sin Agenda en su perfil no ve actividades
@@ -607,10 +611,11 @@ export default function Dashboard() {
   // la primera carga se espera entera (con esqueleto) para que la pantalla no se llene a pedazos
   const [listo, setListo] = useState(() => !!memoria.listo);
   const primeras = useRef([]);
+  const guarda = (k, set) => (v) => { memoria[k] = v; guardarMemoria(); set(v); };
   useEffect(() => {
     const ps = [];
-    if (puedeVerTareas(user)) ps.push(api.get('/tareas/contador').then(({ data }) => setContTareas(data.pendientes || 0)).catch(() => {}));
-    if (puede(user, 'mis_formularios')) ps.push(api.get('/formularios-v2/mis/contador').then(({ data }) => setContForms((data.formularios || []).reduce((n, f) => n + (f.pendientes || 0), 0))).catch(() => {})); // igual que el número del menú
+    if (puedeVerTareas(user)) ps.push(api.get('/tareas/contador').then(({ data }) => guarda('contTareas', setContTareas)(data.pendientes || 0)).catch(() => {}));
+    if (puede(user, 'mis_formularios')) ps.push(api.get('/formularios-v2/mis/contador').then(({ data }) => guarda('contForms', setContForms)((data.formularios || []).reduce((n, f) => n + (f.pendientes || 0), 0))).catch(() => {})); // igual que el número del menú
     if (!listo) primeras.current.push(...ps);
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState(null);
@@ -642,18 +647,18 @@ export default function Dashboard() {
       canAccessVacaciones(user) ? api.get(`/vacations/calendar?${r}`) : Promise.resolve({ data: [] }),
     ]);
     const evs = a.status === 'fulfilled' ? a.value.data : [];
-    setActs(evs);
-    setTareas(t.status === 'fulfilled' ? t.value.data : []);
-    setMants(m.status === 'fulfilled' ? m.value.data : { ahora: '', mantenimientos: [] });
-    setVacas(v.status === 'fulfilled' ? v.value.data : []);
+    guarda('acts', setActs)(evs);
+    guarda('tareas', setTareas)(t.status === 'fulfilled' ? t.value.data : []);
+    guarda('mants', setMants)(m.status === 'fulfilled' ? m.value.data : { ahora: '', mantenimientos: [] });
+    guarda('vacas', setVacas)(v.status === 'fulfilled' ? v.value.data : []);
     const ids = [...new Set(evs.map((x) => x.id))];
-    if (ids.length) api.get(`/activities/notas/conteo?ids=${ids.join(',')}`).then(({ data: c }) => setConteoNotas(c)).catch(() => {});
+    if (ids.length) api.get(`/activities/notas/conteo?ids=${ids.join(',')}`).then(({ data: c }) => guarda('conteoNotas', setConteoNotas)(c)).catch(() => {});
   }, [ini, fin, user]);
   useEffect(() => { if (conAgenda) { const p = load(); if (!listo) primeras.current.push(p); } }, [load, conAgenda]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!conAgenda) return;
-    const ps = [api.get('/promo-tareas/mias').then(({ data }) => setPromos(data)).catch(() => {})];
-    if (puede(user, 'mis_formularios')) ps.push(api.get('/formularios-v2/mis').then(({ data }) => setForms(data)).catch(() => {}));
+    const ps = [api.get('/promo-tareas/mias').then(({ data }) => guarda('promos', setPromos)(data)).catch(() => {})];
+    if (puede(user, 'mis_formularios')) ps.push(api.get('/formularios-v2/mis').then(({ data }) => guarda('forms', setForms)(data)).catch(() => {}));
     if (!listo) primeras.current.push(...ps);
   }, [user, conAgenda]); // eslint-disable-line react-hooks/exhaustive-deps
   // se muestra cuando llegó todo, o a los 4 s como mucho (nunca se queda colgado)
@@ -661,11 +666,12 @@ export default function Dashboard() {
     if (memoria.listo) return undefined;
     let vivo = true;
     const tope = new Promise((r) => setTimeout(r, 4000));
-    Promise.race([Promise.allSettled(primeras.current), tope]).then(() => { if (vivo) { memoria.listo = true; setListo(true); } });
+    // queda «listo» aunque se haya salido antes: al volver se muestra con lo que llegó
+    Promise.race([Promise.allSettled(primeras.current), tope]).then(() => { memoria.listo = true; guardarMemoria(); if (vivo) setListo(true); });
     return () => { vivo = false; };
   }, []);
   // guarda lo último para la próxima vez que se abra el Inicio
-  useEffect(() => { Object.assign(memoria, { acts, tareas, mants, vacas, forms, promos, contTareas, contForms, conteoNotas }); },
+  useEffect(() => { Object.assign(memoria, { acts, tareas, mants, vacas, forms, promos, contTareas, contForms, conteoNotas }); guardarMemoria(); },
     [acts, tareas, mants, vacas, forms, promos, contTareas, contForms, conteoNotas]);
 
   const recargarNotas = () => {
