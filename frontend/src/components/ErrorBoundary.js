@@ -1,5 +1,6 @@
 import React from 'react';
 import { Logo } from '@/components/Logo';
+import Estrellas from '@/components/Estrellas';
 
 const RELOAD_TS = 'app-error-reload-ts';
 const RELOAD_COOLDOWN_MS = 15000;
@@ -95,33 +96,35 @@ export default class ErrorBoundary extends React.Component {
     // Si es error de chunk y estamos por recargar, no muestres nada (evita el flash).
     if (isChunkLoadError(this.state.error) && !recentlyReloaded()) return null;
 
+    // Mismo estilo que el login: cielo estrellado azul HERCO.
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-5 p-6 text-center auth-bg">
-        <Logo size="lg" />
-        <div className="max-w-md">
-          <h1 className="font-heading text-xl font-semibold text-[#1e395e]">Algo no cargó bien</h1>
-          <p className="text-sm text-[#5b667a] mt-1.5">
-            Puede ser una actualización reciente o una conexión inestable. Recargá la página para continuar.
+      <div className="relative isolate flex min-h-[100dvh] flex-col items-center justify-center gap-6 overflow-hidden bg-[radial-gradient(120%_90%_at_70%_0%,#2a4f7f_0%,#1e395e_45%,#122640_100%)] p-6 text-center">
+        <Estrellas cantidad={90} brillantes={7} semilla={3} />
+        <div className="relative"><Logo size="lg" /></div>
+        <div className="relative max-w-md">
+          <h1 className="font-heading text-[28px] font-bold leading-tight text-white">Algo no cargó bien</h1>
+          <p className="mt-2 text-[15px] text-[#b5d4f4]">
+            Puede ser una actualización reciente o una conexión inestable. Recarga la página para continuar.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="relative flex w-full max-w-xs flex-col gap-2.5 sm:max-w-none sm:w-auto sm:flex-row">
           <button
             onClick={this.handleReload}
-            className="h-11 px-6 rounded-xl bg-[#1e395e] hover:bg-[#162c49] text-white font-medium"
+            className="h-12 rounded-xl bg-white px-7 font-semibold text-[#1e395e] shadow-card hover:bg-[#eef5fb]"
             data-testid="error-boundary-reload"
           >
             Recargar
           </button>
           <button
             onClick={this.handleCopy}
-            className="h-11 px-4 rounded-xl border border-[#1e395e]/25 text-[#1e395e] hover:bg-[#1e395e]/5 text-sm font-medium"
+            className="h-12 rounded-xl border border-white/30 px-5 text-sm font-medium text-white hover:bg-white/10"
           >
             {this.state.copied ? 'Copiado ✓' : 'Copiar detalle'}
           </button>
         </div>
-        <details className="max-w-lg w-full text-left mt-1">
-          <summary className="text-xs text-[#8a8b8b] cursor-pointer select-none">Ver detalle técnico</summary>
-          <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-white/70 border border-white/60 p-3 text-[11px] leading-relaxed text-[#5b667a] whitespace-pre-wrap break-words">
+        <details className="relative mt-1 w-full max-w-lg text-left">
+          <summary className="cursor-pointer select-none text-center text-xs text-white/50">Ver detalle técnico</summary>
+          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-white/15 bg-white/10 p-3 text-[11px] leading-relaxed text-white/80">
             {this.detailText()}
           </pre>
         </details>

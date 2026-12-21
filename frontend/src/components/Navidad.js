@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Snowflake } from 'lucide-react';
 import api from '@/lib/api';
 
@@ -162,15 +162,26 @@ export function Gorrito({ className = 'left-1/2 -top-[21px] h-[30px] w-[40px] -t
 
 // Hilera de luces colgando de un cable ondulado, para el borde de arriba de una
 // tarjeta (el padre necesita `relative overflow-hidden`).
-export function Luces({ focos = 9 }) {
+// Tira de luces: mide el ancho real y pone un foco cada ~40 px para que los
+// focos nunca se deformen (antes se estiraban en tarjetas anchas).
+export function Luces({ separacion = 40 }) {
   const colores = ['#dc2626', '#f5b301', '#16a34a', '#00a5df'];
-  const ancho = 360;
+  const ref = useRef(null);
+  const [ancho, setAncho] = useState(360);
+  useEffect(() => {
+    const el = ref.current; if (!el) return undefined;
+    const medir = () => setAncho(Math.max(120, Math.round(el.getBoundingClientRect().width)));
+    medir();
+    const ro = new ResizeObserver(medir); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const focos = Math.max(4, Math.round(ancho / separacion));
   const paso = ancho / focos;
   const cable = Array.from({ length: focos }, (_, i) => `Q ${paso * i + paso / 2} 9 ${paso * (i + 1)} 3`).join(' ');
   return (
-    <svg viewBox={`0 0 ${ancho} 24`} preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 h-6 w-full" aria-hidden="true" data-testid="navidad-luces">
+    <svg ref={ref} viewBox={`0 0 ${ancho} 24`} className="pointer-events-none absolute inset-x-0 top-0 h-6 w-full" aria-hidden="true" data-testid="navidad-luces">
       <Estilos />
-      <path d={`M 0 3 ${cable}`} stroke="#94a3b8" strokeWidth="1.4" fill="none" vectorEffect="non-scaling-stroke" />
+      <path d={`M 0 3 ${cable}`} stroke="#94a3b8" strokeWidth="1.4" fill="none" />
       {Array.from({ length: focos }, (_, i) => {
         const x = paso * i + paso / 2;
         return (
@@ -180,6 +191,63 @@ export function Luces({ focos = 9 }) {
           </g>
         );
       })}
+    </svg>
+  );
+}
+
+// Pesebre en siluetas (azul HERCO) con la estrella de Belén brillando:
+// establo, José con su cayado, María arrodillada, el Niño en el pesebre,
+// una ovejita y un burrito. Va en el centro del saludo en computadora.
+export function Pesebre({ className = '' }) {
+  return (
+    <svg viewBox="40 -1 222 116" className={`text-[#1e395e] dark:text-[#9fd6f2] ${className}`} aria-label="Pesebre" role="img" data-testid="navidad-pesebre">
+      {/* estrella de Belén */}
+      <circle cx="150" cy="11" r="11" fill="#f5b301" opacity="0.25">
+        <animate attributeName="r" values="8;13;8" dur="3s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0.15;0.35;0.15" dur="3s" repeatCount="indefinite" />
+      </circle>
+      <path d="M150 1 L152.6 8.4 L160 11 L152.6 13.6 L150 21 L147.4 13.6 L140 11 L147.4 8.4 Z" fill="#f5b301" />
+      <path d="M150 21 L150 30" stroke="#f5b301" strokeWidth="1" opacity="0.5" strokeDasharray="2 2" />
+      {/* establo */}
+      <path d="M104 57 L150 35 L196 57 L196 112 L104 112 Z" fill="currentColor" opacity="0.07" />
+      <path d="M88 55 L150 25 L212 55 L205 59 L150 33 L95 59 Z" fill="currentColor" />
+      <rect x="101" y="57" width="5" height="55" rx="1.5" fill="currentColor" />
+      <rect x="194" y="57" width="5" height="55" rx="1.5" fill="currentColor" />
+      {/* José con cayado */}
+      <path d="M117 72 Q117 58 124 58 Q131 58 131 72 L135 109 L113 109 Z" fill="currentColor" />
+      <circle cx="124.5" cy="65" r="4.6" fill="#f8d9b4" />
+      <path d="M120.5 67 Q124.5 72 128.5 67 L128 70 Q124.5 74 121 70 Z" fill="#8a5a3c" />
+      <path d="M112 110 L112 57 Q112 50 118 51.5" stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      {/* pesebre con paja y el Niño en pañales */}
+      <path d="M140 96 L144 89 M146 96 L148 88 M154 96 L153 88 M160 96 L157 89" stroke="#f5b301" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M133 96 L167 96 L162 104 L138 104 Z" fill="currentColor" />
+      <path d="M139 104 L134 111 M161 104 L166 111 M136 111 L164 104 M164 111 L136 104" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <ellipse cx="152" cy="92.5" rx="9.5" ry="4.2" fill="#f1f5f9" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M147 91 Q151 94 155 91 M150 90 Q154 93 158 90.5" stroke="currentColor" strokeWidth="0.7" fill="none" opacity="0.5" />
+      <circle cx="142" cy="91.5" r="3.8" fill="#f8d9b4" stroke="currentColor" strokeWidth="1.1" />
+      <circle cx="142" cy="91.5" r="7" fill="none" stroke="#f5b301" strokeWidth="1.3" />
+      {/* María arrodillada, con manto celeste */}
+      <path d="M170 76 Q170 67 177 67 Q184 67 184 76 L188 102 Q190 109 180 109 L165 109 Q162 103 166 95 L170 84 Z" fill="#00a5df" />
+      <circle cx="176" cy="75" r="4.6" fill="#f8d9b4" />
+      <path d="M170 90 Q164 92 162 97" stroke="#0b84b3" strokeWidth="3" fill="none" strokeLinecap="round" />
+      {/* ovejita lanuda */}
+      <g fill="#e2e8f0" stroke="currentColor" strokeWidth="1">
+        <circle cx="60" cy="99" r="5.5" /><circle cx="68" cy="97" r="6" /><circle cx="76" cy="100" r="5.5" />
+        <circle cx="63" cy="105" r="5" /><circle cx="72" cy="105" r="5.2" />
+      </g>
+      <ellipse cx="53" cy="99" rx="4.6" ry="3.8" fill="currentColor" />
+      <path d="M51 96.5 L48 95" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M62 109 L62 113 M73 109 L73 113" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      {/* burrito */}
+      <ellipse cx="238" cy="97" rx="17" ry="8.5" fill="currentColor" />
+      <path d="M223 95 Q219 88 220 80 L227 79 Q228 87 231 92 Z" fill="currentColor" />
+      <ellipse cx="219" cy="82" rx="7.5" ry="4.4" transform="rotate(25 219 82)" fill="currentColor" />
+      <path d="M222 77 L221 71 M225 78 L226 72" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="217.5" cy="80.5" r="0.9" fill="#fff" />
+      <path d="M228 104 L228 112 M234 105 L234 112 M244 105 L244 112 M250 104 L250 112" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M255 95 Q260 99 258 106" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+      {/* suelo */}
+      <path d="M36 112 H264" stroke="currentColor" strokeWidth="1.4" opacity="0.25" strokeLinecap="round" />
     </svg>
   );
 }

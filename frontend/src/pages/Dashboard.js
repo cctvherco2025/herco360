@@ -18,7 +18,7 @@ import { ESTADO_TAREA, estadoVisible } from '@/components/promociones/PromoRevis
 import { PlazoChip } from '@/lib/promoPlazos';
 import { PrioridadTarea, FechaLimite } from '@/pages/Tareas';
 import { cuandoVence } from '@/lib/formularios';
-import { Arbolito, Nieve, SaludoNavidad, Luces, useNavidad } from '@/components/Navidad';
+import { Arbolito, Nieve, SaludoNavidad, Luces, Pesebre, useNavidad } from '@/components/Navidad';
 
 // Promociones del mes en Inicio: al coordinador de tienda, lo que falta por
 // contestar y lo que ya contestó; al jefe y al gerente de tienda (revisan),
@@ -791,7 +791,7 @@ export default function Dashboard() {
                 ))}
               </p>
             </div>
-            <div className="flex-1" />
+            <div className="flex min-w-0 flex-1 justify-center">{navidad && <Pesebre className="-my-3 h-auto w-[360px] max-w-full" />}</div>
             {navidad && <Arbolito className="h-[100px] w-[76px] shrink-0" />}
           </div>
         </motion.section>
