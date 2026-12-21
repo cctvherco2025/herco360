@@ -123,9 +123,13 @@ export default function Agenda() {
   const load = useCallback(async () => {
     const s = ymd(addDays(startOfWeek(anchor), -7));
     const e = ymd(addDays(startOfWeek(anchor), 49));
-    try { const { data } = await api.get(`/activities?start=${s}&end=${e}`); setActivities(data); } catch (err) {}
-    try { const { data } = await api.get(`/tareas/agenda?start=${s}&end=${e}`); setTareas(data); } catch (err) { setTareas([]); }
-    try { const { data } = await api.get(`/mantenimiento/agenda?start=${s}&end=${e}`); setMants(data); } catch (err) { setMants({ ahora: '', mantenimientos: [] }); }
+    // las tres a la vez (antes una tras otra)
+    const [ac, ta, ma] = await Promise.allSettled([
+      api.get(`/activities?start=${s}&end=${e}`), api.get(`/tareas/agenda?start=${s}&end=${e}`), api.get(`/mantenimiento/agenda?start=${s}&end=${e}`),
+    ]);
+    if (ac.status === 'fulfilled') setActivities(ac.value.data);
+    setTareas(ta.status === 'fulfilled' ? ta.value.data : []);
+    setMants(ma.status === 'fulfilled' ? ma.value.data : { ahora: '', mantenimientos: [] });
   }, [anchor]);
 
   const fetchMember = useCallback(async (id) => {

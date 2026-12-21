@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import EsperaCarga from '@/components/EsperaCarga';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
 import PushPrompt from '@/components/PushPrompt';
@@ -31,7 +32,8 @@ export default function AppLayout() {
       <div className="lg:pl-[296px] transition-[padding] duration-300">
         <Header onMenuClick={() => setMobileOpen(true)} />
         <main className="px-4 sm:px-6 pb-[calc(var(--barra-abajo)+40px)]">
-          <Outlet />
+          {/* el Inicio trae su propio esqueleto; las demás pantallas esperan sus datos aquí */}
+          {location.pathname === '/' ? <Outlet /> : <EsperaCarga key={location.pathname} clave={location.pathname}><Outlet /></EsperaCarga>}
         </main>
       </div>
       <AnimatePresence>{menuPantalla && <MenuPantalla onCerrar={() => setMenuPantalla(false)} />}</AnimatePresence>

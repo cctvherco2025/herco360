@@ -577,9 +577,15 @@ function EsqueletoInicio({ movil }) {
   );
 }
 
+// Últimos datos del Inicio en memoria: al volver a la pantalla se muestra
+// enseguida con ellos (sin esqueleto) y se actualiza por detrás.
+const memoria = {};
+
 export default function Dashboard() {
   const navidad = useNavidad();
   const { user } = useAuth();
+  // otra persona en el mismo navegador: no reutilizar lo guardado
+  if (memoria.uid !== user?.id) { Object.keys(memoria).forEach((k) => delete memoria[k]); memoria.uid = user?.id; }
   const { isDark } = useTheme();
   const navigate = useNavigate();
   const conAgenda = puede(user, 'agenda'); // sin Agenda en su perfil no ve actividades
@@ -589,17 +595,17 @@ export default function Dashboard() {
   useEffect(() => { const t = setInterval(() => setMinuto((n) => n + 1), 60000); return () => clearInterval(t); }, []);
   const lunes = startOfWeek(dia);
   const ini = ymd(lunes); const fin = ymd(addDays(lunes, 6));
-  const [acts, setActs] = useState([]);
-  const [tareas, setTareas] = useState([]);
-  const [mants, setMants] = useState({ ahora: '', mantenimientos: [] });
-  const [vacas, setVacas] = useState([]);
-  const [forms, setForms] = useState(null);
-  const [promos, setPromos] = useState(null);
+  const [acts, setActs] = useState(() => memoria.acts || []);
+  const [tareas, setTareas] = useState(() => memoria.tareas || []);
+  const [mants, setMants] = useState(() => memoria.mants || { ahora: '', mantenimientos: [] });
+  const [vacas, setVacas] = useState(() => memoria.vacas || []);
+  const [forms, setForms] = useState(() => memoria.forms ?? null);
+  const [promos, setPromos] = useState(() => memoria.promos ?? null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [contTareas, setContTareas] = useState(null);
-  const [contForms, setContForms] = useState(null);
+  const [contTareas, setContTareas] = useState(() => memoria.contTareas ?? null);
+  const [contForms, setContForms] = useState(() => memoria.contForms ?? null);
   // la primera carga se espera entera (con esqueleto) para que la pantalla no se llene a pedazos
-  const [listo, setListo] = useState(false);
+  const [listo, setListo] = useState(() => !!memoria.listo);
   const primeras = useRef([]);
   useEffect(() => {
     const ps = [];
@@ -613,7 +619,7 @@ export default function Dashboard() {
   const [mantSel, setMantSel] = useState(null);
   // ficha de la actividad con sus notas (foco: abrir directo en el cuadro para escribir)
   const [ficha, setFicha] = useState(null);
-  const [conteoNotas, setConteoNotas] = useState({});
+  const [conteoNotas, setConteoNotas] = useState(() => memoria.conteoNotas || {});
   const [pc, setPc] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   // en el teléfono el Inicio tiene su propio acomodo (tarjetas, Lista / Horario y botón +)
   const [movil, setMovil] = useState(() => window.matchMedia('(max-width: 1279px)').matches);
@@ -652,11 +658,15 @@ export default function Dashboard() {
   }, [user, conAgenda]); // eslint-disable-line react-hooks/exhaustive-deps
   // se muestra cuando llegó todo, o a los 4 s como mucho (nunca se queda colgado)
   useEffect(() => {
+    if (memoria.listo) return undefined;
     let vivo = true;
     const tope = new Promise((r) => setTimeout(r, 4000));
-    Promise.race([Promise.allSettled(primeras.current), tope]).then(() => { if (vivo) setListo(true); });
+    Promise.race([Promise.allSettled(primeras.current), tope]).then(() => { if (vivo) { memoria.listo = true; setListo(true); } });
     return () => { vivo = false; };
   }, []);
+  // guarda lo último para la próxima vez que se abra el Inicio
+  useEffect(() => { Object.assign(memoria, { acts, tareas, mants, vacas, forms, promos, contTareas, contForms, conteoNotas }); },
+    [acts, tareas, mants, vacas, forms, promos, contTareas, contForms, conteoNotas]);
 
   const recargarNotas = () => {
     const ids = [...new Set(acts.map((a) => a.id))];
