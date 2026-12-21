@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CalendarDays, Plus, ChevronLeft, ChevronRight, Percent, ListChecks, Check, ClipboardList, Palmtree, PenLine, ChevronDown, Wrench } from 'lucide-react';
@@ -549,6 +549,34 @@ function vencimientosDe(forms, promos) {
   return out;
 }
 
+// Esqueleto del Inicio mientras llega la primera carga: misma forma que la
+// pantalla real (saludo, semana, lista) para que no «salte» al aparecer.
+function EsqueletoInicio({ movil }) {
+  const b = 'animate-pulse rounded-lg bg-muted';
+  const tarjeta = 'rounded-[22px] border bg-card shadow-card';
+  return (
+    <div className={movil ? 'space-y-3.5 pb-24 pt-1' : 'mx-auto max-w-[1400px] space-y-5 pt-1'} data-testid="inicio-esqueleto" aria-busy="true" aria-label="Cargando">
+      <div className={`${tarjeta} px-5 pb-5 pt-8`}>
+        <div className={`${b} h-3 w-36`} />
+        <div className={`${b} mt-3 h-8 w-56`} />
+        <div className={`${b} mt-4 h-7 w-52 rounded-full`} />
+        {!movil && <div className={`${b} mt-4 h-3 w-80`} />}
+      </div>
+      <div className={movil ? 'space-y-3.5' : 'grid grid-cols-[minmax(0,1fr)_340px] gap-5'}>
+        <div className="space-y-3.5">
+          <div className={`${tarjeta} p-4`}>
+            <div className="flex justify-between"><div className={`${b} h-4 w-36`} /><div className={`${b} h-4 w-14`} /></div>
+            <div className="mt-4 grid grid-cols-7 gap-2">{Array.from({ length: 7 }, (_, i) => <div key={i} className={`${b} ${movil ? 'h-12' : 'h-24'} rounded-xl`} />)}</div>
+          </div>
+          <div className={`${b} h-6 w-44`} />
+          {[0, 1, 2].map((i) => <div key={i} className={`${tarjeta} flex items-center gap-3 p-4`}><div className={`${b} h-10 w-10 rounded-xl`} /><div className="flex-1 space-y-2"><div className={`${b} h-3.5 w-2/3`} /><div className={`${b} h-3 w-1/3`} /></div></div>)}
+        </div>
+        {!movil && <div className={`${tarjeta} h-48 p-4`}><div className={`${b} h-4 w-32`} /><div className={`${b} mt-4 h-10 w-full`} /><div className={`${b} mt-3 h-8 w-full`} /></div>}
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const navidad = useNavidad();
   const { user } = useAuth();
@@ -570,10 +598,15 @@ export default function Dashboard() {
   const [modalOpen, setModalOpen] = useState(false);
   const [contTareas, setContTareas] = useState(null);
   const [contForms, setContForms] = useState(null);
+  // la primera carga se espera entera (con esqueleto) para que la pantalla no se llene a pedazos
+  const [listo, setListo] = useState(false);
+  const primeras = useRef([]);
   useEffect(() => {
-    if (puedeVerTareas(user)) api.get('/tareas/contador').then(({ data }) => setContTareas(data.pendientes || 0)).catch(() => {});
-    if (puede(user, 'mis_formularios')) api.get('/formularios-v2/mis/contador').then(({ data }) => setContForms((data.formularios || []).reduce((n, f) => n + (f.pendientes || 0), 0))).catch(() => {}); // igual que el número del menú
-  }, [user]);
+    const ps = [];
+    if (puedeVerTareas(user)) ps.push(api.get('/tareas/contador').then(({ data }) => setContTareas(data.pendientes || 0)).catch(() => {}));
+    if (puede(user, 'mis_formularios')) ps.push(api.get('/formularios-v2/mis/contador').then(({ data }) => setContForms((data.formularios || []).reduce((n, f) => n + (f.pendientes || 0), 0))).catch(() => {})); // igual que el número del menú
+    if (!listo) primeras.current.push(...ps);
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState(null);
   const [pendingDate, setPendingDate] = useState(ymd(new Date()));
   const [pendingTime, setPendingTime] = useState('09:00');
@@ -597,23 +630,33 @@ export default function Dashboard() {
 
   const load = useCallback(async () => {
     const r = `start=${ini}&end=${fin}`;
-    try {
-      const { data } = await api.get(`/activities?${r}`); setActs(data);
-      const ids = [...new Set(data.map((a) => a.id))];
-      if (ids.length) api.get(`/activities/notas/conteo?ids=${ids.join(',')}`).then(({ data: c }) => setConteoNotas(c)).catch(() => {});
-    } catch (e) { setActs([]); }
-    try { const { data } = await api.get(`/tareas/agenda?${r}`); setTareas(data); } catch (e) { setTareas([]); }
-    try { const { data } = await api.get(`/mantenimiento/agenda?${r}`); setMants(data); } catch (e) { setMants({ ahora: '', mantenimientos: [] }); }
-    if (canAccessVacaciones(user)) {
-      try { const { data } = await api.get(`/vacations/calendar?${r}`); setVacas(data); } catch (e) { setVacas([]); }
-    }
+    // todo a la vez (antes iba una petición tras otra) y se pinta junto
+    const [a, t, m, v] = await Promise.allSettled([
+      api.get(`/activities?${r}`), api.get(`/tareas/agenda?${r}`), api.get(`/mantenimiento/agenda?${r}`),
+      canAccessVacaciones(user) ? api.get(`/vacations/calendar?${r}`) : Promise.resolve({ data: [] }),
+    ]);
+    const evs = a.status === 'fulfilled' ? a.value.data : [];
+    setActs(evs);
+    setTareas(t.status === 'fulfilled' ? t.value.data : []);
+    setMants(m.status === 'fulfilled' ? m.value.data : { ahora: '', mantenimientos: [] });
+    setVacas(v.status === 'fulfilled' ? v.value.data : []);
+    const ids = [...new Set(evs.map((x) => x.id))];
+    if (ids.length) api.get(`/activities/notas/conteo?ids=${ids.join(',')}`).then(({ data: c }) => setConteoNotas(c)).catch(() => {});
   }, [ini, fin, user]);
-  useEffect(() => { if (conAgenda) load(); }, [load, conAgenda]);
+  useEffect(() => { if (conAgenda) { const p = load(); if (!listo) primeras.current.push(p); } }, [load, conAgenda]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!conAgenda) return;
-    if (puede(user, 'mis_formularios')) api.get('/formularios-v2/mis').then(({ data }) => setForms(data)).catch(() => {});
-    api.get('/promo-tareas/mias').then(({ data }) => setPromos(data)).catch(() => {});
-  }, [user, conAgenda]);
+    const ps = [api.get('/promo-tareas/mias').then(({ data }) => setPromos(data)).catch(() => {})];
+    if (puede(user, 'mis_formularios')) ps.push(api.get('/formularios-v2/mis').then(({ data }) => setForms(data)).catch(() => {}));
+    if (!listo) primeras.current.push(...ps);
+  }, [user, conAgenda]); // eslint-disable-line react-hooks/exhaustive-deps
+  // se muestra cuando llegó todo, o a los 4 s como mucho (nunca se queda colgado)
+  useEffect(() => {
+    let vivo = true;
+    const tope = new Promise((r) => setTimeout(r, 4000));
+    Promise.race([Promise.allSettled(primeras.current), tope]).then(() => { if (vivo) setListo(true); });
+    return () => { vivo = false; };
+  }, []);
 
   const recargarNotas = () => {
     const ids = [...new Set(acts.map((a) => a.id))];
@@ -669,6 +712,8 @@ export default function Dashboard() {
       <MantResumen m={mantSel} ahora={mants.ahora} onClose={() => setMantSel(null)} onIr={(m) => { setMantSel(null); navigate(rutaMant(m)); }} />
     </>
   );
+
+  if (!listo) return <EsqueletoInicio movil={movil} />;
 
   if (movil && conAgenda) {
     const ausentesDia = vacas.filter((v) => v.user_id !== user?.id && v.start_date <= ds && ds <= v.end_date);
