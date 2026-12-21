@@ -1,5 +1,6 @@
 """Auth routes: register, login, me."""
 import time
+from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Depends, Request
 from core import (db, hash_password, verify_password, create_access_token, new_id, now_iso, get_current_user,
                   CARGOS_SOLO_ADMIN, RETAIL, filtro_usuarios_depto)
@@ -122,6 +123,9 @@ async def login(data: LoginInput, request: Request):
     if user['status'] == 'rejected':
         raise HTTPException(status_code=403, detail='Tu solicitud de acceso fue rechazada')
     token = create_access_token(user['id'])
+    ahora = datetime.now(timezone.utc).isoformat()
+    await db.users.update_one({'id': user['id']}, {'$set': {'last_login': ahora, 'last_seen': ahora}})
+    user.update(last_login=ahora, last_seen=ahora)
     user.pop('password_hash', None)
     user.pop('_id', None)
     import acceso

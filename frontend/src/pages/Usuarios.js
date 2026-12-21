@@ -4,7 +4,7 @@ import { Check, X, Shield, UserCog, Clock, Mail, Plus, Pencil, Trash2, Eye, EyeO
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import { timeAgoEs } from '@/lib/time';
+import { timeAgoEs, parseApiDate } from '@/lib/time';
 import {
   SUCURSALES, RETAIL, departamentoDe, puedeGestionarUsuarios, esSuperAdmin, esJefeDepto,
 } from '@/lib/constants';
@@ -32,9 +32,27 @@ function DeptoBadge({ depto, deptos }) {
   );
 }
 
+// Última conexión (solo la ven los admins): «En línea» si usó la app en los
+// últimos 5 minutos; si no, hace cuánto. Se empezó a registrar el 2026-12-20.
+function UltimaConexion({ iso }) {
+  if (!iso) return <p className="mt-0.5 text-[11px] text-muted-foreground/70" data-testid="user-ultima-conexion">Sin conexión registrada</p>;
+  const min = (Date.now() - parseApiDate(iso).getTime()) / 60000;
+  if (min < 5) {
+    return (
+      <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#16a34a]" data-testid="user-ultima-conexion">
+        <span className="h-2 w-2 rounded-full bg-[#16a34a] ring-2 ring-[#16a34a]/25" /> En línea
+      </p>
+    );
+  }
+  const t = timeAgoEs(iso);
+  return <p className="mt-0.5 text-[11px] text-muted-foreground" data-testid="user-ultima-conexion" title={parseApiDate(iso).toLocaleString('es')}>Conectado {/^Hace/.test(t) ? t.toLowerCase() : `el ${t}`}</p>;
+}
+
 export default function Usuarios() {
   const { user, refreshUser } = useAuth();
   const isAdmin = user?.role === 'admin';
+  // solo admins: ordenar el equipo por última conexión
+  const [porConexion, setPorConexion] = useState(false);
   const superAdmin = esSuperAdmin(user);
   // aprueban, crean y editan: el super admin a todos; un admin, a su
   // departamento; el jefe de un departamento que no es Retail, a su gente
@@ -233,6 +251,12 @@ export default function Usuarios() {
             <h2 className="font-heading text-lg font-semibold">
               Equipo ({palabras.length ? `${approvedFiltrados.length} de ${approved.length}` : approved.length})
             </h2>
+            {isAdmin && (
+              <button type="button" onClick={() => setPorConexion((v) => !v)} data-testid="users-orden-conexion"
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${porConexion ? 'bg-[#00a5df] text-white' : 'bg-muted text-muted-foreground hover:text-foreground'}`}>
+                {porConexion ? '✓ ' : ''}Última conexión
+              </button>
+            )}
             {superAdmin && deptos.length > 1 && (
               <div className="flex gap-1 flex-wrap" data-testid="users-depto-filtro">
                 {[['', 'Todos'], ...deptos.map((d) => [d.id, d.nombre])].map(([v, l]) => (
@@ -262,7 +286,9 @@ export default function Usuarios() {
           </p>
         )}
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-          {approvedFiltrados.map((u) => (
+          {(isAdmin && porConexion
+            ? [...approvedFiltrados].sort((a, b) => (b.last_seen || '').localeCompare(a.last_seen || ''))
+            : approvedFiltrados).map((u) => (
             <div key={u.id} className="min-w-0 rounded-xl border p-4 hover:shadow-card transition-shadow" data-testid="user-card">
               <div className="flex items-start gap-3">
   <Avatar className="h-12 w-12 border shrink-0"><AvatarImage src={u.avatar_url} /><AvatarFallback>{u.name?.[0]}</AvatarFallback></Avatar>
@@ -274,6 +300,7 @@ export default function Usuarios() {
         : <span className="rounded-full bg-muted text-muted-foreground text-[11px] font-medium px-2 py-0.5 shrink-0">Usuario</span>}
     </div>
     <p className="text-xs text-muted-foreground truncate">{u.position}{u.area ? ` · ${u.area}` : ''}</p>
+    {isAdmin && <UltimaConexion iso={u.last_seen} />}
     {superAdmin && <div className="mt-1"><DeptoBadge depto={u.departamento} deptos={deptos} /></div>}
     <GrupoPills userId={u.id} grupos={grupos} />
   </div>

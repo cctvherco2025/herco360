@@ -133,6 +133,15 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     if user.get('status') != 'approved':
         raise HTTPException(status_code=403, detail='Cuenta pendiente de aprobación')
     user.pop('password_hash', None)
+    # última conexión (la ven los admins en Usuarios): se anota a lo sumo cada 2 min
+    ahora = datetime.now(timezone.utc)
+    try:
+        previa = datetime.fromisoformat(user.get('last_seen') or '')
+    except ValueError:
+        previa = None
+    if previa is None or ahora - previa > timedelta(minutes=2):
+        user['last_seen'] = ahora.isoformat()
+        await db.users.update_one({'id': user_id}, {'$set': {'last_seen': user['last_seen']}})
     return user
 
 

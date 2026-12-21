@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Snowflake } from 'lucide-react';
+import Estrellas from '@/components/Estrellas';
 import api from '@/lib/api';
 
 /* Decoración de temporada (nieve, saludo y trineo de arranque): sale sola del 1 de diciembre al 6 de enero y el
@@ -299,6 +300,79 @@ export function CargaArranqueNavidad() {
       <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-medium text-[#1e395e]/80 dark:text-[#3cbef6]">
         <Snowflake className="h-3.5 w-3.5 text-[#00a5df]" aria-hidden="true" /> Felices fiestas · Próspero {anioNuevo()}
       </p>
+    </div>
+  );
+}
+
+// Trineo de Santa con dos renos, en silueta blanca (para el cielo de noche).
+function TrineoNoche() {
+  return (
+    <svg viewBox="0 0 132 44" className="h-14 w-auto sm:h-16" aria-hidden="true">
+      <g fill="#ffffff">
+        {/* renos */}
+        {[0, 30].map((dx) => (
+          <g key={dx} transform={`translate(${dx} 0)`}>
+            <ellipse cx="16" cy="22" rx="9" ry="4.2" />
+            <path d="M23 20 Q27 14 29 11 L31.5 12 Q29.5 16 27 21 Z" />
+            <ellipse cx="31.5" cy="11.5" rx="3.6" ry="2.4" />
+            <path d="M30 9.5 L28 4.5 M28.6 6.5 L26 5.5 M31.5 9.3 L33 4.6 M32.6 6.2 L35 5.2" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" fill="none" />
+            <path d="M10 25 L7 31 M13 25.5 L12 32 M19 25.5 L21 31.5 M22 24.5 L26 29.5" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+            <path d="M7.5 21 Q5 19.5 5.5 18" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+          </g>
+        ))}
+        <circle cx="61.8" cy="11.5" r="1.3" fill="#ef4444" />
+        {/* riendas */}
+        <path d="M86 26 Q70 30 52 20 M52 20 Q40 24 22 20" stroke="#fff" strokeWidth="0.8" fill="none" opacity="0.8" />
+        {/* trineo con Santa y el saco */}
+        <path d="M84 24 L112 24 Q118 24 117 30 L114 33 L86 33 Q82 33 82 29 Z" />
+        <path d="M80 37 L118 37 Q124 37 125 32" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        <path d="M88 33 L87 37 M110 33 L111 37" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="104" cy="19" r="6" opacity="0.9" />
+        <circle cx="93" cy="17.5" r="3.2" />
+        <path d="M89.5 17 Q93 9 97.5 15 Z" fill="#ef4444" />
+        <circle cx="89.3" cy="16.8" r="1.1" />
+        <path d="M89 21 L97 21 L98 25 L88 25 Z" />
+      </g>
+    </svg>
+  );
+}
+
+// Pantalla de carga en temporada: noche estrellada con luna, el trineo de
+// Santa cruzando el cielo y colinas nevadas abajo (mismo estilo del login).
+export function CargaNocheNavidad({ logo }) {
+  return (
+    <div className="relative isolate flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[radial-gradient(120%_90%_at_70%_0%,#2a4f7f_0%,#1e395e_45%,#122640_100%)] px-6" data-testid="navidad-arranque">
+      <style>{`
+@keyframes herco-vuelo { 0% { left:-38%; } 100% { left:104%; } }
+@keyframes herco-arco { 0%,100% { transform: translateY(10px) rotate(-3deg); } 50% { transform: translateY(-10px) rotate(2deg); } }
+@keyframes herco-carga { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+.herco-vuelo { position:absolute; top:0; animation: herco-vuelo 5.5s linear infinite; }
+.herco-vuelo > div { animation: herco-arco 2.75s ease-in-out infinite; }
+.herco-carga { animation: herco-carga 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .herco-vuelo, .herco-vuelo > div, .herco-carga { animation: none; } .herco-vuelo { left: 30%; } }
+`}</style>
+      <Estrellas cantidad={110} brillantes={7} semilla={5} />
+      <Nieve copos={26} />
+      {/* luna */}
+      <div className="pointer-events-none absolute right-[12%] top-[9%] h-20 w-20 rounded-full bg-[#fdf3c4] shadow-[0_0_60px_18px_rgba(253,243,196,0.35)]" />
+      {/* trineo cruzando el cielo */}
+      <div className="pointer-events-none absolute inset-x-0 top-[22%] h-16">
+        <div className="herco-vuelo"><div><TrineoNoche /></div></div>
+      </div>
+      <div className="relative flex flex-col items-center gap-5">
+        {logo}
+        <div className="h-1.5 w-56 overflow-hidden rounded-full bg-white/15">
+          <div className="herco-carga h-full w-2/5 rounded-full bg-gradient-to-r from-[#00a5df] to-white" />
+        </div>
+        <p className="flex items-center gap-1.5 text-sm font-medium text-[#b5d4f4]">
+          <Snowflake className="h-4 w-4 text-white" aria-hidden="true" /> Felices fiestas · Próspero {anioNuevo()}
+        </p>
+      </div>
+      {/* colinas nevadas */}
+      <svg viewBox="0 0 400 60" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-[16vh] w-full" aria-hidden="true">
+        <path d="M0 38 Q60 14 130 32 T260 28 T400 22 L400 60 L0 60 Z" fill="#dbe7f3" opacity="0.55" />
+        <path d="M0 48 Q80 26 170 44 T330 40 T400 38 L400 60 L0 60 Z" fill="#f4f8fc" />
+      </svg>
     </div>
   );
 }

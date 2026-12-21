@@ -71,7 +71,11 @@ async def list_users(status: str = None, user=Depends(get_current_user)):
     query = filtro_depto(user)
     if status:
         query['status'] = status
-    users = await db.users.find(query, {'_id': 0, 'password_hash': 0}).sort('created_at', -1).to_list(500)
+    oculto = {'_id': 0, 'password_hash': 0}
+    if user.get('role') != 'admin':
+        # la última conexión de cada persona solo la ven los admins
+        oculto.update(last_seen=0, last_login=0)
+    users = await db.users.find(query, oculto).sort('created_at', -1).to_list(500)
     return serialize_doc(users)
 
 
