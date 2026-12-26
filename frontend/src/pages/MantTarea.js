@@ -600,7 +600,7 @@ export default function MantTarea() {
   if (!data.puede_hacer) {
     return (
       <div className="max-w-[760px] mx-auto pt-2">
-        <button type="button" onClick={() => navigate(-1)} className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <button type="button" onClick={() => navigate(-1)} className="mb-3 inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Volver
         </button>
         {encabezado}
@@ -629,7 +629,7 @@ export default function MantTarea() {
   const listo = hechas === pasosLlenar.length;
   return (
     <div className="max-w-[760px] mx-auto pt-2 pb-20">
-      <button type="button" onClick={() => navigate('/mantenimiento')} className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <button type="button" onClick={() => navigate('/mantenimiento')} className="mb-3 inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Mis mantenimientos
       </button>
       {encabezado}

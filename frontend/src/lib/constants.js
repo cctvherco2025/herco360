@@ -18,6 +18,28 @@ export const ROOM_STATES = {
   'Finalizada': { solid: '#1e395e', icon: 'Flag',        bg: 'rgba(30,57,94,0.12)' },
 };
 
+// Tono del mismo color con contraste suficiente (4.5) para letras pequeñas sobre
+// su propio fondo suave: oscurece en claro y aclara en oscuro solo lo necesario.
+const _legibles = {};
+export function colorTexto(hex, isDark) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return hex;
+  const clave = `${hex}${isDark ? 'd' : 'l'}`;
+  if (_legibles[clave]) return _legibles[clave];
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const mezcla = (a, b, p) => a.map((x, i) => x * (1 - p) + b[i] * p);
+  const lum = (c) => {
+    const [r, v, z] = c.map((x) => { const y = x / 255; return y <= 0.04045 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * v + 0.0722 * z;
+  };
+  const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const fondo = isDark ? mezcla([17, 26, 43], rgb, 0.3) : mezcla([255, 255, 255], rgb, 0.18);
+  const hacia = isDark ? [255, 255, 255] : [0, 0, 0];
+  let c = rgb;
+  for (let p = 0; p <= 1; p += 0.05) { c = mezcla(rgb, hacia, p); if (contraste(c, fondo) >= 4.6) break; }
+  _legibles[clave] = `#${c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
+  return _legibles[clave];
+}
+
 export function catStyle(category, isDark) {
   const c = CATEGORIES[category] || CATEGORIES['Reunión'];
   return { solid: c.solid, tint: isDark ? c.tintDark : c.tintLight };

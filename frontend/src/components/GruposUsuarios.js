@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { confirmar } from '@/components/ConfirmDialog';
 import { AvatarIniciales, Resaltado, normalizar, palabrasDe, coincide, SIN_AREA } from '@/components/ParticipantPicker';
+import useTono from '@/lib/useTono';
 
 const MAX_NOMBRE = 50;
 const MAX_DESCRIPCION = 80;
@@ -32,13 +33,14 @@ export function GrupoIcono({ color, className = 'h-10 w-10', iconClass = 'h-5 w-
 
 // Etiquetas (pill) de los grupos de un usuario, con el color de cada grupo
 export function GrupoPills({ userId, grupos }) {
+  const tono = useTono();
   const suyos = grupos.filter((g) => (g.miembros || []).includes(userId));
   if (!suyos.length) return null;
   return (
     <div className="flex flex-wrap gap-1 mt-1.5" data-testid="user-group-pills">
       {suyos.map((g) => (
         <span key={g.id} className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold max-w-full truncate"
-          style={{ color: g.color, background: `${g.color}1f` }} title={g.descripcion || g.nombre}>
+          style={{ color: tono(g.color), background: `${g.color}1f` }} title={g.descripcion || g.nombre}>
           {g.nombre}
         </span>
       ))}

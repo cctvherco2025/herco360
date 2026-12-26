@@ -381,7 +381,7 @@ export default function MantChecklists() {
                 {c.items.slice(0, 5).map((it) => <li key={it.id} className="truncate">{it.texto}</li>)}
                 {c.items.length > 5 && (
                   <li className="list-none -ml-5 text-xs">
-                    <button type="button" onClick={() => setVer(c)} className="text-[#00a5df] hover:underline">y {c.items.length - 5} más… ver todas</button>
+                    <button type="button" onClick={() => setVer(c)} className="toque text-[#00a5df] hover:underline">y {c.items.length - 5} más… ver todas</button>
                   </li>
                 )}
               </ol>

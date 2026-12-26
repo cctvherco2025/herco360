@@ -81,7 +81,7 @@ export default function RevisarFormulario({ aid, onCambio, onResuelto }) {
               <div className="flex-[1_1_220px] min-w-0">
                 <p className="text-[13px] font-semibold">{e.titulo}</p>
                 {respuesta && <p className={`text-[13px] font-medium whitespace-pre-line ${mal ? 'text-[#b42318] dark:text-[#f87171]' : e.respuesta === 'Cumple' ? 'text-[#16794a] dark:text-[#4ade80]' : ''}`}>{respuesta}</p>}
-                {e.tipo === 'ubicacion' && e.valor && <a href={urlMapa(e.valor)} target="_blank" rel="noreferrer" className="text-xs underline text-[#1e395e] dark:text-[#3cbef6]">Ver en el mapa</a>}
+                {e.tipo === 'ubicacion' && e.valor && <a href={urlMapa(e.valor)} target="_blank" rel="noreferrer" className="toque text-xs underline text-[#1e395e] dark:text-[#3cbef6]">Ver en el mapa</a>}
                 {e.note && <p className="text-xs text-muted-foreground mt-0.5">«{e.note}»</p>}
                 {e.archivos?.map((x) => (
                   <button key={x.id} type="button" onClick={() => descargarArchivo(a.form_id, r.id, x)} className="mt-1 mr-1 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted">

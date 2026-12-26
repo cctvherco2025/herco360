@@ -11,11 +11,15 @@ import {
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { canAccessCams } from '@/lib/constants';
-import { ymd, fmtHora } from '@/lib/time';
+import { ymd, fmtHora, MESES_CORTO } from '@/lib/time';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { rangoCortoCal } from '@/components/CalendarViews';
+
+// «19 – 25 dic»; un solo día: «19 dic»
+const rangoTexto = (a, b) => (a === b ? `${Number(a.slice(8))} ${MESES_CORTO[Number(a.slice(5, 7)) - 1]}` : rangoCortoCal({ date: a, end_date: b }));
 
 async function downloadFile(url, fallbackName) {
   try {
@@ -159,7 +163,7 @@ export default function ReportesCams() {
           <div className="flex items-center gap-2 mb-4">
             <Store className="h-5 w-5 text-[#00a5df]" />
             <h3 className="font-heading font-semibold">Entradas por sucursal</h3>
-            <span className="text-xs text-muted-foreground">· {start} → {end}</span>
+            <span className="text-xs text-muted-foreground">· {rangoTexto(start, end)}</span>
           </div>
           {porSucursal.length === 1 && (
             <p className="text-xs text-muted-foreground mb-3">
@@ -199,7 +203,7 @@ export default function ReportesCams() {
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
         <Kpi icon={Users} label="Entradas de hoy" value={summary?.today ?? '—'} sub="personas contadas" color="#00a5df" tint="rgba(0,165,223,0.14)" />
-        <Kpi icon={CalendarRange} label="Entradas en el rango" value={summary?.total ?? '—'} sub={`${start} → ${end}`} color="#ec9032" tint="rgba(236,144,50,0.14)" />
+        <Kpi icon={CalendarRange} label="Entradas en el rango" value={summary?.total ?? '—'} sub={rangoTexto(start, end)} color="#ec9032" tint="rgba(236,144,50,0.14)" />
         <Kpi
           icon={agent?.online ? Wifi : WifiOff}
           label="Estado del agente"

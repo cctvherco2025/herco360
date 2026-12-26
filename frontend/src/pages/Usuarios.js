@@ -35,7 +35,7 @@ function DeptoBadge({ depto, deptos }) {
 // Última conexión (solo la ven los admins): «En línea» si usó la app en los
 // últimos 5 minutos; si no, hace cuánto. Se empezó a registrar el 2026-12-20.
 function UltimaConexion({ iso }) {
-  if (!iso) return <p className="mt-0.5 text-[11px] text-muted-foreground/70" data-testid="user-ultima-conexion">Sin conexión registrada</p>;
+  if (!iso) return <p className="mt-0.5 text-[11px] text-muted-foreground" data-testid="user-ultima-conexion">Sin conexión registrada</p>;
   const min = (Date.now() - parseApiDate(iso).getTime()) / 60000;
   if (min < 5) {
     return (
@@ -100,6 +100,8 @@ export default function Usuarios() {
   // mayúsculas, tildes y espacios de más. Varias palabras = deben estar todas
   // ("ligia h1", "coordinador tienda").
   const [busqueda, setBusqueda] = useState('');
+  const [verUsuarios, setVerUsuarios] = useState(24); // de 24 en 24, para no bajar por todo el equipo
+  useEffect(() => { setVerUsuarios(24); }, [busqueda, verDepto]);
   const norm = (v) => (v || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const palabras = norm(busqueda).split(' ').filter(Boolean);
   const approvedFiltrados = palabras.length
@@ -253,7 +255,7 @@ export default function Usuarios() {
             </h2>
             {isAdmin && (
               <button type="button" onClick={() => setPorConexion((v) => !v)} data-testid="users-orden-conexion"
-                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${porConexion ? 'bg-[#00a5df] text-white' : 'bg-muted text-muted-foreground hover:text-foreground'}`}>
+                className={`rounded-full px-3.5 py-2.5 sm:px-3 sm:py-1 text-xs font-medium transition-colors ${porConexion ? 'bg-[#00a5df] text-white' : 'bg-muted text-muted-foreground hover:text-foreground'}`}>
                 {porConexion ? '✓ ' : ''}Última conexión
               </button>
             )}
@@ -261,7 +263,7 @@ export default function Usuarios() {
               <div className="flex gap-1 flex-wrap" data-testid="users-depto-filtro">
                 {[['', 'Todos'], ...deptos.map((d) => [d.id, d.nombre])].map(([v, l]) => (
                   <button key={l} type="button" onClick={() => setVerDepto(v)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${verDepto === v
+                    className={`rounded-full px-3.5 py-2.5 sm:px-3 sm:py-1 text-xs font-medium transition-colors ${verDepto === v
                       ? 'bg-[#1e395e] text-white' : 'bg-muted text-muted-foreground hover:text-foreground'}`}>{l}</button>
                 ))}
               </div>
@@ -288,7 +290,7 @@ export default function Usuarios() {
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
           {(isAdmin && porConexion
             ? [...approvedFiltrados].sort((a, b) => (b.last_seen || '').localeCompare(a.last_seen || ''))
-            : approvedFiltrados).map((u) => (
+            : approvedFiltrados).slice(0, verUsuarios).map((u) => (
             <div key={u.id} className="min-w-0 rounded-xl border p-4 hover:shadow-card transition-shadow" data-testid="user-card">
               <div className="flex items-start gap-3">
   <Avatar className="h-12 w-12 border shrink-0"><AvatarImage src={u.avatar_url} /><AvatarFallback>{u.name?.[0]}</AvatarFallback></Avatar>
@@ -330,6 +332,9 @@ export default function Usuarios() {
             </div>
           ))}
         </div>
+        {approvedFiltrados.length > verUsuarios && (
+          <Button variant="outline" onClick={() => setVerUsuarios((n) => n + 24)} className="mt-4 h-11 w-full rounded-xl" data-testid="users-ver-mas">Ver más ({approvedFiltrados.length - verUsuarios})</Button>
+        )}
       </motion.div>
 
       <GrupoDialog open={grupoDialog.open} grupo={grupoDialog.grupo} usuarios={approved} grupos={grupos}

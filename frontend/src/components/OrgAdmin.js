@@ -227,7 +227,7 @@ export function AccionesDepartamento({ depto, recargar, onEliminado }) {
   return (
     <div className="flex items-center gap-1 no-print">
       <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-      <button type="button" onClick={() => setEdit(depto.nombre)} className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline" data-testid="org-depto-renombrar">
+      <button type="button" onClick={() => setEdit(depto.nombre)} className="toque text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline" data-testid="org-depto-renombrar">
         Renombrar
       </button>
       {!depto.sistema && depto.id !== RETAIL && (

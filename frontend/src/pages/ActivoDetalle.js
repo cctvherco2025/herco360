@@ -140,7 +140,7 @@ function MantenimientoProgramado({ m, activo, yoId, onProgramar, onCambio }) {
                   {p.proximo ? <ProximoChip prox={p.proximo} /> : <span className="text-sm text-muted-foreground">—</span>}
                   {nota && <span className={`text-xs ${p.proximo?.vencida ? 'font-medium text-[#dc2626]' : 'font-medium text-[#a85c10] dark:text-[#ec9032]'}`}>{nota}</span>}
                   {p.proximo && p.puede_gestionar && (
-                    <button type="button" onClick={() => setSel(p)} className="min-h-7 text-[12.5px] font-semibold text-[#00a5df] hover:underline" data-testid="detalle-cambiar-fecha">Cambiar fecha</button>
+                    <button type="button" onClick={() => setSel(p)} className="toque min-h-7 text-[12.5px] font-semibold text-[#00a5df] hover:underline" data-testid="detalle-cambiar-fecha">Cambiar fecha</button>
                   )}
                 </dd>
               </div>
@@ -149,7 +149,7 @@ function MantenimientoProgramado({ m, activo, yoId, onProgramar, onCambio }) {
             </dl>
             <div className="mt-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-t pt-3">
               <p className="flex min-w-0 flex-[1_1_220px] gap-2 text-[13px] text-muted-foreground"><Bell className="mt-0.5 h-4 w-4 shrink-0 text-[#00a5df]" />{avisoTexto(p, yoId)}</p>
-              <button type="button" onClick={() => navigate(`/mantenimiento/planificaciones/${p.plan_id}`)} className="min-h-7 text-[12.5px] font-semibold text-[#00a5df] hover:underline">
+              <button type="button" onClick={() => navigate(`/mantenimiento/planificaciones/${p.plan_id}`)} className="toque min-h-7 text-[12.5px] font-semibold text-[#00a5df] hover:underline">
                 Ver plan {p.plan_numero}
               </button>
             </div>
@@ -184,9 +184,9 @@ function Contenido({ activo, hija, hijos, onAgregar, onLote }) {
       <FilaHijo key={p} h={porPos[p]} etiqueta={p} onClick={() => navigate(`/activos/${porPos[p].id}`)} />
     ) : (
       <div key={p} className="flex items-center gap-3 px-3 py-2.5">
-        <span className="w-8 text-center text-sm font-semibold text-muted-foreground/60">{p}</span>
+        <span className="w-8 text-center text-sm font-semibold text-muted-foreground">{p}</span>
         <span className="flex-1 text-sm text-muted-foreground">Libre</span>
-        {puede && <button type="button" onClick={() => onAgregar(hija, p)} className="text-xs font-medium text-[#00a5df] hover:underline">Agregar</button>}
+        {puede && <button type="button" onClick={() => onAgregar(hija, p)} className="toque text-xs font-medium text-[#00a5df] hover:underline">Agregar</button>}
       </div>
     )));
   } else {
@@ -312,7 +312,7 @@ export default function ActivoDetalle() {
   const posicionLabel = cat?.posicion_label;
   return (
     <div className="max-w-[1180px] mx-auto pt-2">
-      <button type="button" onClick={() => navigate('/activos')} className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <button type="button" onClick={() => navigate('/activos')} className="mb-3 inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Activos
       </button>
 
@@ -423,7 +423,7 @@ export default function ActivoDetalle() {
         <div className="space-y-4">
           <Card title="Foto"
             action={puedeEditar && a.estado === 'activo' && (
-              <label className={`inline-flex items-center gap-1.5 text-xs font-medium text-[#00a5df] cursor-pointer hover:underline ${subiendo ? 'pointer-events-none opacity-60' : ''}`}>
+              <label className={`toque inline-flex items-center gap-1.5 text-xs font-medium text-[#00a5df] cursor-pointer hover:underline ${subiendo ? 'pointer-events-none opacity-60' : ''}`}>
                 {subiendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
                 {a.foto ? 'Cambiar' : 'Agregar'}
                 <input type="file" accept="image/*" className="sr-only" onChange={cambiarFoto} data-testid="activo-foto-input" />

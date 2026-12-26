@@ -13,6 +13,7 @@ const ICONS = { UserPlus, UserCheck, CalendarPlus, UserX, Bookmark, Ban, Bell, P
 export default function Notificaciones() {
   const navigate = useNavigate();
   const [notifs, setNotifs] = useState([]);
+  const [ver, setVer] = useState(30);
   const load = useCallback(async () => { try { const { data } = await api.get('/notifications'); setNotifs(data); } catch (e) {} }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -38,7 +39,7 @@ export default function Notificaciones() {
             <p className="text-sm text-muted-foreground">No tienes notificaciones</p>
           </div>
         )}
-        {notifs.map((n) => {
+        {notifs.slice(0, ver).map((n) => {
           const Icon = ICONS[n.icon] || Bell;
           return (
             <button key={n.id} onClick={() => { markRead(n.id); const d = destinoNotificacion(n); if (d) navigate(d); }}
@@ -59,6 +60,9 @@ export default function Notificaciones() {
           );
         })}
       </motion.div>
+      {notifs.length > ver && (
+        <Button variant="outline" onClick={() => setVer((n) => n + 30)} className="mt-4 h-11 w-full rounded-xl" data-testid="notif-ver-mas">Ver más ({notifs.length - ver})</Button>
+      )}
     </div>
   );
 }

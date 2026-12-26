@@ -1,6 +1,7 @@
 import React from 'react';
 import { toast } from 'sonner';
 import api from '@/lib/api';
+import useTono from '@/lib/useTono';
 
 // Bitácora de monitoreo ECCP (backend/bitacora.py manda los catálogos en /bitacora/meta).
 
@@ -31,9 +32,10 @@ export function TipoChip({ tipo, meta }) {
 }
 
 export function ResultadoChip({ r, meta }) {
+  const tono = useTono();
   const [c, bg] = RESULTADO_ESTILO[r.resultado] || ['#64748b', 'rgba(100,116,139,0.14)'];
   return (
-    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" style={{ color: c, background: bg }}>
+    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap" style={{ color: tono(c), background: bg }}>
       {meta?.resultados?.[r.tipo]?.[r.resultado] || r.resultado}
     </span>
   );

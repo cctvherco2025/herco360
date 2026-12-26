@@ -92,8 +92,8 @@ export default function Tickets() {
             <button key={t.id} type="button" onClick={() => navigate(`/formularios/tickets/${t.id}`)}
               className="w-full text-left flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-4 border-b last:border-0 hover:bg-muted/40 transition-colors"
               data-testid="ticket-row">
-              <span className="font-mono text-xs text-muted-foreground w-[88px] shrink-0">{t.numero}</span>
-              <span className="flex-1 min-w-[180px]">
+              <span className="order-1 flex-1 sm:flex-none font-mono text-xs text-muted-foreground sm:w-[88px] shrink-0">{t.numero}</span>
+              <span className="order-3 basis-full sm:order-2 sm:basis-0 sm:flex-1 sm:min-w-[180px]">
                 <span className="block text-sm font-medium">{t.titulo}</span>
                 <span className="block text-xs text-muted-foreground">
                   {t.origen?.periodo_label ? `Promociones de ${t.origen.periodo_label} · ` : ''}
@@ -102,10 +102,10 @@ export default function Tickets() {
                   {t.reaperturas ? ` · reabierto ${t.reaperturas} vez${t.reaperturas === 1 ? '' : 'es'}` : ''}
                 </span>
               </span>
-              <span className="text-xs text-muted-foreground">{hechas}/{total} corregidas</span>
-              {(t.estado === 'abierto' || t.estado === 'corregido') && t.vence && <PlazoChip vence={t.vence} />}
-              <EstadoTicket estado={t.estado} />
-              <span className="text-xs text-muted-foreground w-[90px] text-right">{timeAgoEs(t.updated_at)}</span>
+              <span className="order-4 sm:order-3 text-xs text-muted-foreground">{hechas}/{total} corregidas</span>
+              {(t.estado === 'abierto' || t.estado === 'corregido') && t.vence && <span className="order-5 sm:order-4"><PlazoChip vence={t.vence} /></span>}
+              <span className="order-2 sm:order-5"><EstadoTicket estado={t.estado} /></span>
+              <span className="order-6 ml-auto text-xs text-muted-foreground sm:w-[90px] text-right">{timeAgoEs(t.updated_at)}</span>
             </button>
           );
         })}

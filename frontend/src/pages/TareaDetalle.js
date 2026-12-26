@@ -264,7 +264,7 @@ export default function TareaDetalle() {
 
   return (
     <div className="max-w-[1000px] mx-auto pt-2 space-y-4" data-testid="tarea-detalle">
-      <Link to="/tareas" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link to="/tareas" className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Tareas
       </Link>
 
@@ -416,10 +416,10 @@ export default function TareaDetalle() {
               )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-3">
-                  <button type="button" onClick={() => fotoMsg.current?.click()} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+                  <button type="button" onClick={() => fotoMsg.current?.click()} className="toque text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
                     <Camera className="h-3.5 w-3.5" /> {adjuntos.length ? `${adjuntos.length} foto${adjuntos.length === 1 ? '' : 's'}` : 'Adjuntar foto'}
                   </button>
-                  <button type="button" onClick={() => docMsg.current?.click()} data-testid="tarea-adjuntar-doc" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+                  <button type="button" onClick={() => docMsg.current?.click()} data-testid="tarea-adjuntar-doc" className="toque text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
                     <Paperclip className="h-3.5 w-3.5" /> Adjuntar documento
                   </button>
                 </div>

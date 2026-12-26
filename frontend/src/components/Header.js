@@ -145,17 +145,17 @@ export default function Header({ onMenuClick }) {
         {/* Notifications */}
         <Popover open={notifOpen} onOpenChange={setNotifOpen}>
           <PopoverTrigger asChild>
-            <button data-testid="topbar-notifications-button" data-tour="campana" className="relative p-2.5 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
+            <button aria-label={unread > 0 ? `Notificaciones, ${unread} sin leer` : 'Notificaciones'} data-testid="topbar-notifications-button" data-tour="campana" className="relative p-2.5 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
               <Bell className="h-5 w-5" />
               {unread > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ec9032] text-white text-[10px] font-bold grid place-items-center">{unread}</span>
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#c2410c] text-white text-[10px] font-bold grid place-items-center">{unread}</span>
               )}
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" sideOffset={8} collisionPadding={16} className="w-[min(calc(100vw-32px),380px)] p-0 rounded-2xl overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b">
               <p className="font-heading font-semibold text-foreground">Notificaciones</p>
-              {unread > 0 && <button onClick={markAll} className="text-xs text-[#00a5df] hover:underline font-medium" data-testid="notif-mark-all">Marcar todas</button>}
+              {unread > 0 && <button onClick={markAll} className="text-xs text-[#0077a8] dark:text-[#3cbef6] hover:underline font-medium" data-testid="notif-mark-all">Marcar todas</button>}
             </div>
             <div className="max-h-[380px] overflow-y-auto">
               {notifs.length === 0 && <p className="text-sm text-muted-foreground text-center py-10">Sin notificaciones</p>}

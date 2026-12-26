@@ -25,7 +25,7 @@ export default function Formulario() {
       <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 mb-5">
         <div className="min-w-0">
           <h1 className="font-heading text-2xl sm:text-3xl font-semibold flex items-center gap-2">
-            <ClipboardCheck className="h-7 w-7 text-[#00a5df]" /> Formulario
+            <ClipboardCheck className="h-7 w-7 text-[#00a5df]" /> Evaluación FLOS
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">Auditoría de piso FLOS — Frenteo, Limpieza, Orden y Surtido</p>
         </div>

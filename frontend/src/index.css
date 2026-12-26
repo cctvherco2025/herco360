@@ -177,6 +177,26 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 .estrella { animation: titilar 4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .estrella { animation: none; } }
 
+/* Letras de los colores de estado: el mismo color, un poco más oscuro (o más claro
+   en modo oscuro) para que se lean sobre su fondo suave. Los íconos conservan el
+   color de marca, y una clase dark:… escrita en el elemento gana sobre esto. */
+:where(main, [role="dialog"]) .text-\[\#00a5df\]:where(:not(svg)) { color: #006b91; }
+:where(main, [role="dialog"]) .text-\[\#0284c7\]:where(:not(svg)) { color: #026a9f; }
+:where(main, [role="dialog"]) .text-\[\#16a34a\]:where(:not(svg)) { color: #0f7234; }
+:where(main, [role="dialog"]) .text-\[\#ec9032\]:where(:not(svg)) { color: #8e561e; }
+:where(main, [role="dialog"]) .text-\[\#dc2626\]:where(:not(svg)) { color: #bb2020; }
+:where(main, [role="dialog"]) .text-\[\#a85c10\]:where(:not(svg)) { color: #8e561e; }
+:where(main, [role="dialog"]) .text-\[\#a85c12\]:where(:not(svg)) { color: #8e561e; }
+:where(.dark) :where(main, [role="dialog"]) .text-\[\#00a5df\]:where(:not(svg)) { color: #40bce7; }
+:where(.dark) :where(main, [role="dialog"]) .text-\[\#0284c7\]:where(:not(svg)) { color: #5bafdb; }
+:where(.dark) :where(main, [role="dialog"]) .text-\[\#16a34a\]:where(:not(svg)) { color: #5cbf80; }
+:where(.dark) :where(main, [role="dialog"]) .text-\[\#ec9032\]:where(:not(svg)) { color: #efa151; }
+:where(.dark) :where(main, [role="dialog"]) .text-\[\#dc2626\]:where(:not(svg)) { color: #e87272; }
+
+/* Botones de texto pequeños: la zona que se toca es más grande que lo que se ve. */
+.toque { position: relative; }
+.toque::after { content: ''; position: absolute; inset: -11px -8px; }
+
 /* aparición suave de una pantalla cuando ya cargó (EsperaCarga) */
 @keyframes herco-aparecer { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .herco-aparecer { animation: herco-aparecer .22s ease-out; }

@@ -567,7 +567,8 @@ function Paginas({ page, pages, total, desde, hasta, onPage }) {
 
 /* ----------------- Inventario (lo que hay en cada ubicación) ----------------- */
 function InventarioTab({ refreshKey, onAbrir }) {
-  const [summary, setSummary] = useState([]);
+  const [resumen, setSummary] = useState(null); // null: todavía no llega (se muestra «—», no 0)
+  const summary = resumen || [];
   const [ubi, setUbi] = useState('');
   const [q, setQ] = useState('');
   const qDif = useDiferido(q);
@@ -577,7 +578,7 @@ function InventarioTab({ refreshKey, onAbrir }) {
   const cambiarVista = (v) => { setVista(v); try { localStorage.setItem(VISTA_KEY, v); } catch (e) { /* sin almacenamiento */ } };
   const arriba = useRef(null);
 
-  useEffect(() => { api.get('/inventory/summary').then(({ data }) => setSummary(data)).catch(() => {}); }, [refreshKey]);
+  useEffect(() => { api.get('/inventory/summary').then(({ data }) => setSummary(data)).catch(() => setSummary((v) => v || [])); }, [refreshKey]);
   useEffect(() => { setPage(1); }, [ubi, qDif]);
   useEffect(() => {
     let vivo = true;
@@ -601,10 +602,10 @@ function InventarioTab({ refreshKey, onAbrir }) {
     const on = ubi === id;
     return (
       <button type="button" onClick={() => setUbi(id)} data-testid={`tienda-card-${id || 'todas'}`} aria-pressed={on}
-        className={`flex min-w-[104px] shrink-0 flex-col rounded-[14px] border px-3.5 py-2.5 text-left transition-colors ${on ? 'border-[#1e395e] bg-[#1e395e] text-white dark:border-[#3cbef6] dark:bg-[#3cbef6] dark:text-[#0a1220]' : 'bg-card shadow-card hover:border-[#1e395e] dark:hover:border-[#3cbef6]'} ${!on && id && !d.total_qty ? 'opacity-55 shadow-none' : ''}`}>
+        className={`flex min-w-[104px] shrink-0 flex-col rounded-[14px] border px-3.5 py-2.5 text-left transition-colors ${on ? 'border-[#1e395e] bg-[#1e395e] text-white dark:border-[#3cbef6] dark:bg-[#3cbef6] dark:text-[#0a1220]' : 'bg-card shadow-card hover:border-[#1e395e] dark:hover:border-[#3cbef6]'} ${resumen && !on && id && !d.total_qty ? 'opacity-55 shadow-none' : ''}`}>
         <span className={`text-[11px] font-semibold uppercase tracking-wide ${on ? 'opacity-80' : 'text-muted-foreground'}`}>{titulo}</span>
-        <span className="font-heading text-xl font-semibold leading-tight tabular-nums">{fmtN(d.total_qty)}</span>
-        <span className={`text-[11px] ${on ? 'opacity-80' : 'text-muted-foreground'}`}>{d.items_count === null ? 'unidades' : `${d.items_count} artículos`}</span>
+        <span className="font-heading text-xl font-semibold leading-tight tabular-nums">{resumen ? fmtN(d.total_qty) : '—'}</span>
+        <span className={`text-[11px] ${on ? 'opacity-80' : 'text-muted-foreground'}`}>{!resumen ? 'cargando' : d.items_count === null ? 'unidades' : `${d.items_count} artículos`}</span>
       </button>
     );
   };
@@ -622,8 +623,8 @@ function InventarioTab({ refreshKey, onAbrir }) {
         </div>
         <div className="inline-flex rounded-xl border bg-card p-1" role="group" aria-label="Vista">
           {[['grid', 'Cuadrícula', LayoutGrid], ['lista', 'Lista', List]].map(([v, t, Ic]) => (
-            <button key={v} type="button" onClick={() => cambiarVista(v)} aria-pressed={vista === v} data-testid={`inv-vista-${v}`}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium ${vista === v ? 'bg-[#1e395e] text-white dark:bg-[#3cbef6] dark:text-[#0a1220]' : 'text-muted-foreground hover:text-foreground'}`}>
+            <button key={v} type="button" onClick={() => cambiarVista(v)} aria-pressed={vista === v} aria-label={t} data-testid={`inv-vista-${v}`}
+              className={`inline-flex min-h-10 min-w-10 sm:min-h-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium ${vista === v ? 'bg-[#1e395e] text-white dark:bg-[#3cbef6] dark:text-[#0a1220]' : 'text-muted-foreground hover:text-foreground'}`}>
               <Ic className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t}</span>
             </button>
           ))}

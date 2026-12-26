@@ -68,12 +68,12 @@ function AreaNodo({ area, hijas, gente, editable, acciones, todas, nivel = 0 }) 
               {editable && (
                 <div className="flex shrink-0 no-print">
                   <button type="button" title="Agregar subárea" onClick={() => setEditando({ sub: '' })} data-testid="org-area-sub"
-                    className="h-7 w-7 grid place-items-center rounded-lg text-muted-foreground hover:bg-muted"><Plus className="h-3.5 w-3.5" /></button>
+                    className="h-10 w-10 sm:h-7 sm:w-7 grid place-items-center rounded-lg text-muted-foreground hover:bg-muted"><Plus className="h-3.5 w-3.5" /></button>
                   <button type="button" title="Cambiar nombre o mover" onClick={() => setEditando({ nombre: area.nombre, padre_id: area.padre_id || null })}
-                    className="h-7 w-7 grid place-items-center rounded-lg text-muted-foreground hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></button>
+                    className="h-10 w-10 sm:h-7 sm:w-7 grid place-items-center rounded-lg text-muted-foreground hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></button>
                   <button type="button" title={area.sistema ? 'La usa el sistema: solo se renombra' : miembros.length || misHijas.length ? 'Tiene gente o subáreas' : 'Quitar área'}
                     disabled={area.sistema || !!miembros.length || !!misHijas.length} onClick={() => acciones.quitar(area)}
-                    className="h-7 w-7 grid place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-[#dc2626] disabled:opacity-30 disabled:hover:bg-transparent"><Trash2 className="h-3.5 w-3.5" /></button>
+                    className="h-10 w-10 sm:h-7 sm:w-7 grid place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-[#dc2626] disabled:opacity-30 disabled:hover:bg-transparent"><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
               )}
             </>
@@ -253,7 +253,7 @@ function EncabezadoOrg({ deptos, vista, setVista, nombre, superAdmin, depto, rec
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h1 className="font-heading text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
-          Jerarquía organizacional y acceso al sistema <span style={{ color: C.cyan }}>HERCO OPS</span>
+          Jerarquía organizacional y acceso al sistema <span className="text-[#00a5df]">HERCO OPS</span>
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {vista === RETAIL ? 'Ventas Retail: estructura de mando, perfiles y permisos' : `${actual?.nombre || 'Departamento'}: estructura de mando, perfiles y permisos`}

@@ -13,7 +13,7 @@ export default function PromocionesConfig() {
   if (!canAdminPromos(user)) return <Navigate to="/formularios/promociones" replace />;
   return (
     <div className="max-w-[840px] mx-auto pt-2">
-      <Link to="/formularios/promociones" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-3">
+      <Link to="/formularios/promociones" className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-3">
         <ArrowLeft className="h-3.5 w-3.5" /> Promociones del mes
       </Link>
       <div className="mb-5">

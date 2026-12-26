@@ -236,7 +236,7 @@ export default function MantPlanForm() {
   return (
     <div className="max-w-[1000px] mx-auto pt-2 pb-8">
       <button type="button" onClick={() => navigate(editando ? `/mantenimiento/planificaciones/${id}` : '/mantenimiento/planificaciones')}
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        className="mb-3 inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> {editando ? plan.numero : 'Planificaciones'}
       </button>
       <h1 className="font-heading text-2xl sm:text-3xl font-semibold">{editando ? `Editar ${plan.numero}` : 'Nueva planificación'}</h1>

@@ -49,12 +49,12 @@ function Proximos({ planId, reloadKey, onCambio }) {
     <Card title={<span data-novedad-ancla="" className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-[#00a5df]" /> Próximos mantenimientos{data.puede_gestionar && <NovedadPunto clave="cambiar-fecha" />}</span>}>
       <div className="rounded-xl border divide-y">
         {lista.map((x) => (
-          <div key={`${x.ciclo}-${x.definicion_id}`} className="flex items-center gap-3 px-3 py-2.5" data-testid="plan-proximo">
-            <div className="flex-1 min-w-0">
+          <div key={`${x.ciclo}-${x.definicion_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 sm:flex-nowrap" data-testid="plan-proximo">
+            <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
               <p className="text-sm font-medium truncate">{x.activo_codigo} · {x.activo_nombre}</p>
               <p className="text-xs text-muted-foreground truncate">Ciclo {x.ciclo} · {x.checklist}{x.numero ? ` · ${x.numero}` : ''}</p>
             </div>
-            <div className="text-right shrink-0">
+            <div className="flex-1 sm:flex-none sm:shrink-0 sm:text-right">
               <p className="text-xs font-medium whitespace-nowrap">{fechaHora(x.disponible_desde)}</p>
               <p className="text-[11px] whitespace-nowrap">
                 {x.reprogramada
@@ -126,7 +126,7 @@ export default function MantPlanDetalle() {
 
   return (
     <div className="max-w-[1100px] mx-auto pt-2">
-      <button type="button" onClick={() => navigate('/mantenimiento/planificaciones')} className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <button type="button" onClick={() => navigate('/mantenimiento/planificaciones')} className="mb-3 inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Planificaciones
       </button>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">

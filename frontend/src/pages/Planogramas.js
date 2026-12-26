@@ -245,7 +245,7 @@ export function PlanogramaVer() {
     <div className="max-w-[1400px] mx-auto pt-2 flex flex-col gap-3" data-testid="planograma-ver">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <Link to="/planogramas" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <Link to="/planogramas" className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-3.5 w-3.5" /> Planogramas
           </Link>
           {nombre && <h1 className="font-heading text-xl font-semibold truncate">{nombre}</h1>}

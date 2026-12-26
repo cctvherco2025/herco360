@@ -45,7 +45,7 @@ function FilaEquipo({ a, cat, p, ahora, puedeProgramar, onAbrir, onProgramar }) 
           </>
         ) : puedeProgramar && a.estado === 'activo' ? (
           <button type="button" onClick={(e) => { e.stopPropagation(); onProgramar(); }} data-testid="equipo-programar"
-            className="rounded-full bg-[rgba(236,144,50,0.16)] px-2.5 py-0.5 text-xs font-semibold text-[#a85c10] hover:bg-[rgba(236,144,50,0.26)] dark:text-[#ec9032]">Programar</button>
+            className="toque rounded-full bg-[rgba(236,144,50,0.16)] px-2.5 py-0.5 text-xs font-semibold text-[#a85c10] hover:bg-[rgba(236,144,50,0.26)] dark:text-[#ec9032]">Programar</button>
         ) : (
           <span className="text-xs text-muted-foreground">Sin mantenimiento</span>
         )}

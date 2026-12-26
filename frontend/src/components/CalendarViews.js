@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import { X, ChevronRight, Plus, ListChecks, Check, Wrench, MessageSquare } from 'lucide-react';
 import useEsMovil from '@/lib/useEsMovil';
-import { catStyle, ACTIVITY_COLORS } from '@/lib/constants';
+import { catStyle, colorTexto, ACTIVITY_COLORS } from '@/lib/constants';
 import { ymd, DIAS, DIAS_CORTO, MESES_CORTO, fmtHora, fmtRangoHoras } from '@/lib/time';
 import { useTheme } from '@/context/ThemeContext';
 
@@ -40,8 +40,8 @@ function isSundayVisibleMonth(_date) {
 
 // Allow events to provide an explicit `color` (e.g. reservation status) that overrides category color.
 function evStyle(ev, isDark) {
-  if (ev.color) return { solid: ev.color, tint: `${ev.color}${isDark ? '33' : '1f'}` };
-  return catStyle(ev.category, isDark);
+  const e = ev.color ? { solid: ev.color, tint: `${ev.color}${isDark ? '33' : '1f'}` } : catStyle(ev.category, isDark);
+  return { ...e, texto: colorTexto(e.solid, isDark) }; // texto: el mismo tono, legible en letra pequeña
 }
 
 // Line height (px) used by the event title, matched to text-[11px] leading-[14px].
@@ -62,8 +62,8 @@ function clampStyle(lines) {
   };
 }
 
-function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDragEnd, col = 0, totalCols = 1 }) {
-  const { solid, tint } = evStyle(ev, isDark);
+function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDragEnd, col = 0, totalCols = 1, grande = false }) {
+  const { solid, tint, texto } = evStyle(ev, isDark);
   const top = ((toMin(ev.start_time) - START_HOUR * 60) / 60) * HOUR_H;
   // Alto según la duración real (sin inflarlo): así una de 30 min no se monta sobre la siguiente.
   const height = Math.max(22, ((toMin(ev.end_time) - toMin(ev.start_time)) / 60) * HOUR_H - 3);
@@ -101,12 +101,12 @@ function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDr
       }}
       data-testid="calendar-event-block">
       {bajo ? (
-        <span className="flex h-full min-w-0 items-center gap-1.5" style={{ borderLeft: `3px solid ${solid}`, paddingLeft: 6 }}>
-          <span className="min-w-0 truncate text-[11px] font-semibold leading-[14px]" style={{ color: solid }}>
+        <span className="flex h-full min-w-0 items-center gap-1.5 pl-[3px] sm:pl-1.5" style={{ borderLeft: `3px solid ${solid}` }}>
+          <span className={`min-w-0 truncate font-semibold leading-[14px] ${grande ? 'text-xs sm:text-[11px]' : 'text-[11px]'}`} style={{ color: texto }}>
             {ev.mant && <IconoMant />}{seRepite(ev) && <IconoRepite />}{ev.title}
           </span>
           {(ev.owner_name || !compact) && (
-            <span className={`shrink-0 text-[10px] leading-[14px] ${ev.owner_name ? 'font-medium opacity-80' : 'text-muted-foreground'}`} style={ev.owner_name ? { color: solid } : undefined}>
+            <span className={`shrink-0 text-[11px] sm:text-[10px] leading-[14px] ${grande ? '' : 'hidden sm:inline'} ${ev.owner_name ? 'font-medium' : 'text-muted-foreground'}`} style={ev.owner_name ? { color: texto } : undefined}>
               {ev.owner_name || fmtHora(ev.start_time)}
             </span>
           )}
@@ -114,8 +114,8 @@ function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDr
       ) : (
       <span className="block h-full pl-[3px] sm:pl-1.5" style={{ borderLeft: `3px solid ${solid}` }}>
         <span
-          className="block text-[10px] sm:text-[11px] font-semibold leading-[13px] sm:leading-[14px] whitespace-normal [hyphens:auto] [overflow-wrap:anywhere] sm:[overflow-wrap:break-word]"
-          style={{ color: solid, ...clampStyle(titleLines) }}
+          className={`block sm:text-[11px] font-semibold leading-[14px] whitespace-normal [hyphens:auto] [overflow-wrap:anywhere] sm:[overflow-wrap:break-word] ${grande ? 'text-xs' : 'text-[11px]'}`}
+          style={{ color: texto, ...clampStyle(titleLines) }}
         >
           {ev.mant && <IconoMant />}{seRepite(ev) && <IconoRepite />}{ev.title}
           {/* notas de la actividad (Inicio las cuenta y las pone en ev.notas) */}
@@ -126,18 +126,21 @@ function EventBlock({ ev, isDark, onClick, compact, draggable, onDragStart, onDr
           )}
         </span>
         {variosDias && (
-          <span className="block text-[9px] font-medium leading-[14px] truncate opacity-80" style={{ color: solid }}>
+          <span className="block text-[11px] sm:text-[10px] font-medium leading-[14px] truncate" style={{ color: texto }}>
             {rangoCortoCal(ev)} · {fmtRangoHoras(ev.start_time, ev.end_time)}
           </span>
         )}
         {ev.owner_name && (
-          <span className="block text-[9px] font-medium leading-[14px] truncate opacity-80" style={{ color: solid }}>
+          <span className="block text-[11px] sm:text-[10px] font-medium leading-[14px] truncate" style={{ color: texto }}>
             {ev.owner_name}
           </span>
         )}
         {!compact && !ev.owner_name && !variosDias && (
-          <span className="block text-[10px] leading-[14px] text-muted-foreground truncate">
-            {fmtRangoHoras(ev.start_time, ev.end_time)}
+          <span className="block text-[11px] sm:text-[10px] leading-[14px] text-muted-foreground truncate">
+            {/* Semana en el teléfono: solo cabe la hora de inicio */}
+            {grande ? fmtRangoHoras(ev.start_time, ev.end_time) : (
+              <><span className="sm:hidden">{fmtHora(ev.start_time, { corto: true })}</span><span className="hidden sm:inline">{fmtRangoHoras(ev.start_time, ev.end_time)}</span></>
+            )}
           </span>
         )}
       </span>
@@ -190,7 +193,7 @@ function coloresDelGrupo(evs, isDark) {
 }
 
 const PillMas = ({ n }) => (
-  <span className="inline-block shrink-0 rounded-full border border-border bg-card px-1.5 text-[10px] font-bold leading-[16px] text-foreground">+{n} más</span>
+  <span className="inline-block shrink-0 rounded-full border border-border bg-card px-1.5 text-[10px] font-bold leading-[16px] text-foreground">+{n}<span className="hidden sm:inline"> más</span></span>
 );
 
 // Tareas de tienda "todo el día": franja arriba de la cuadrícula, en la agenda
@@ -208,23 +211,24 @@ const IconoMant = () => <Wrench className="inline h-3 w-3 -mt-0.5 mr-0.5" aria-l
 function ChipTarea({ t, onClick }) {
   // terminada (cerrada): gris con ✓, para distinguirla de lo pendiente.
   const terminada = t.estado === 'cerrada';
+  const { isDark } = useTheme();
   const color = terminada ? '#94a3b8' : (t.vencida ? '#dc2626' : (PRIO_COLOR[t.prioridad] || PRIO_COLOR.media));
   const Icon = terminada ? Check : ListChecks;
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); onClick?.(t); }}
       title={`Tarea${terminada ? ' (terminada)' : ''}: ${t.titulo}${t.fecha_limite ? ` · ${terminada ? 'era para' : 'vence'} ${t.fecha_limite}` : ''}`}
       className="flex w-full items-center gap-1 overflow-hidden rounded-md border px-1 text-left font-semibold leading-none"
-      style={{ height: CHIP_TAREA_H - 2, background: `${color}22`, borderColor: color, color, opacity: terminada ? 0.85 : 1 }}
+      style={{ height: CHIP_TAREA_H - 2, background: `${color}22`, borderColor: color, color: colorTexto(color, isDark) }}
       data-testid="calendar-tarea-chip">
       <Icon className="h-3 w-3 shrink-0" strokeWidth={terminada ? 3 : 2} />
-      <span className={`truncate text-[10px] ${terminada ? 'font-medium' : ''}`}>{t.titulo}</span>
+      <span className={`truncate text-[11px] sm:text-[10px] ${terminada ? 'font-medium' : ''}`}>{t.titulo}</span>
     </button>
   );
 }
 
 function BloqueGrupo({ evs, isDark, onClick, abierto }) {
   const primera = evs[0];
-  const { solid, tint } = evStyle(primera, isDark);
+  const { solid, tint, texto } = evStyle(primera, isDark);
   const inicio = Math.min(...evs.map((e) => toMin(e.start_time)));
   const fin = Math.max(...evs.map((e) => toMin(e.end_time)));
   const top = ((inicio - START_HOUR * 60) / 60) * HOUR_H;
@@ -248,16 +252,16 @@ function BloqueGrupo({ evs, isDark, onClick, abierto }) {
       </span>
       {bajo ? (
         <span className="flex min-w-0 flex-1 items-center gap-1">
-          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold leading-[14px]" style={{ color: solid }}>{primera.title}</span>
+          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold leading-[14px]" style={{ color: texto }}>{primera.title}</span>
           <PillMas n={evs.length - 1} />
         </span>
       ) : (
         <span className="min-w-0 flex-1">
-          <span className="block text-[11px] font-semibold leading-[14px] break-words" style={{ color: solid, ...clampStyle(height < 70 ? 1 : 3) }}>
+          <span className="block text-[11px] font-semibold leading-[14px] break-words" style={{ color: texto, ...clampStyle(height < 70 ? 1 : 3) }}>
             {seRepite(primera) && <IconoRepite />}{primera.title}
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span className="text-[10px] font-medium leading-[14px] opacity-80" style={{ color: solid }}>{fmtHora(primera.start_time)}</span>
+            <span className="text-[11px] sm:text-[10px] font-medium leading-[14px]" style={{ color: texto }}>{fmtHora(primera.start_time)}</span>
             <PillMas n={evs.length - 1} />
           </span>
         </span>
@@ -299,7 +303,7 @@ function ContenidoGrupo({ grupo, isDark, onClose, onPick, onNuevo, movil, primer
       <div className={`flex shrink-0 items-start gap-3 ${movil ? 'px-5 pb-3' : 'px-4 pb-2.5 pt-3.5'}`}>
         <div className="min-w-0 flex-1">
           <p id={tituloId} className="font-heading text-base font-semibold leading-tight">{tituloDia(dia)}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{evs.length} actividades · {inicio} – {fin}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{evs.length} actividades · {fmtRangoHoras(inicio, fin)}</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar"
           className="-mr-1.5 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a5df]"
@@ -470,7 +474,7 @@ function BloquesDelDia({ evs, dia, isDark, onEventClick, onAbrirGrupo, grupoAbie
   return gruposDelDia(evs).map((g) => {
     if (g.length === 1 || (ladoALadoDe2 && g.length === 2)) {
       return g.map((ev, i) => (
-        <EventBlock key={ev.id} ev={ev} isDark={isDark} onClick={onEventClick} col={i} totalCols={g.length}
+        <EventBlock key={ev.id} ev={ev} isDark={isDark} onClick={onEventClick} col={i} totalCols={g.length} grande={ladoALadoDe2}
           draggable={draggable} onDragStart={onDragStart} onDragEnd={onDragEnd} />
       ));
     }
@@ -526,13 +530,13 @@ function tramosDeFila(activities, diasFila) {
 
 function BarraVariosDias({ seg, isDark, onClick, style }) {
   const { ev } = seg;
-  const { solid, tint } = evStyle(ev, isDark);
+  const { solid, tint, texto } = evStyle(ev, isDark);
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); onClick?.(ev); }}
       title={`${ev.title} · ${rangoCortoCal(ev)} · ${fmtRangoHoras(ev.start_time, ev.end_time)}`}
-      className={`absolute flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[10px] font-semibold leading-none shadow-xs hover:shadow-card pointer-events-auto ${
+      className={`absolute flex items-center gap-1 overflow-hidden border px-1.5 text-left text-[11px] sm:text-[10px] font-semibold leading-none shadow-xs hover:shadow-card pointer-events-auto ${
         seg.abreIzq ? 'rounded-l-none' : 'rounded-l-md'} ${seg.abreDer ? 'rounded-r-none' : 'rounded-r-md'}`}
-      style={{ ...style, height: LANE_H - 4, background: tint, borderColor: solid, color: solid, borderStyle: ev.pending ? 'dashed' : 'solid' }}
+      style={{ ...style, height: LANE_H - 4, background: tint, borderColor: solid, color: texto, borderStyle: ev.pending ? 'dashed' : 'solid' }}
       data-testid="calendar-multiday-bar">
       {seg.abreIzq && <span className="opacity-60">‹</span>}
       <span className="truncate">{seRepite(ev) && <IconoRepite />}{ev.title}</span>
@@ -543,15 +547,20 @@ function BarraVariosDias({ seg, isDark, onClick, style }) {
   );
 }
 
+// Hora del riel en el teléfono, corta y en el formato que eligió la persona.
+const horaRiel = (h) => {
+  const t = fmtHora(`${String(h).padStart(2, '0')}:00`);
+  return t.includes('m') ? `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}` : t;
+};
+
 function TimeRail({ offset = 0, top = 34 }) {
   const hours = [];
   for (let h = START_HOUR; h <= END_HOUR; h++) hours.push(h);
   return (
-    <div className="w-7 sm:w-12 shrink-0" style={{ paddingTop: top + offset }}>
+    <div className="w-9 sm:w-12 shrink-0" style={{ paddingTop: top + offset }}>
       {hours.map((h) => (
         <div key={h} style={{ height: HOUR_H }} className="relative">
-          {/* teléfono: «9a», «12p» para que quepan los 7 días */}
-          <span className="absolute -top-2 right-1 text-[10px] font-medium text-muted-foreground sm:hidden">{h % 12 || 12}{h < 12 ? 'a' : 'p'}</span>
+          <span className="absolute -top-2 right-1 text-xs font-medium leading-4 tabular-nums text-muted-foreground sm:hidden">{horaRiel(h)}</span>
           <span className="absolute -top-2 right-2 hidden text-[10px] text-muted-foreground sm:inline">{fmtHora(`${String(h).padStart(2, '0')}:00`, { corto: true })}</span>
         </div>
       ))}
@@ -712,10 +721,10 @@ export const WeekView = React.forwardRef(function WeekView({ anchor, activities,
             <div key={ds} className={`relative border-l first:border-l-0 ${elegido ? 'bg-[rgba(0,165,223,0.07)]' : ''}`}>
               <button type="button" onClick={() => onElegirDia?.(day)} disabled={!onElegirDia}
                 className="h-[44px] w-full flex flex-col items-center justify-center gap-0.5 sticky top-0 disabled:cursor-default" data-testid="semana-dia">
-                <span className={`text-[10px] font-semibold uppercase ${isToday ? 'text-[#ec5a2a]' : 'text-muted-foreground'}`}>{isToday ? 'Hoy' : DIAS_CORTO[day.getDay()]}</span>
+                <span className={`text-xs sm:text-[10px] font-semibold uppercase ${isToday ? 'text-[#b45309] dark:text-[#f5b56b]' : 'text-muted-foreground'}`}>{isToday ? 'Hoy' : DIAS_CORTO[day.getDay()]}</span>
                 <span className={`grid h-7 w-7 place-items-center rounded-full text-[13px] font-bold ${
                   elegido || (isToday && !onElegirDia) ? 'bg-[#1e395e] text-white dark:bg-[#3cbef6] dark:text-[#0a1220]'
-                    : isToday ? 'ring-2 ring-[#00a5df] text-[#00a5df]'
+                    : isToday ? 'ring-2 ring-[#00a5df] text-[#0077a8] dark:text-[#3cbef6]'
                       : pasado ? 'text-muted-foreground' : 'text-foreground'}`}>{day.getDate()}</span>
               </button>
               {bandaH > 0 && (
@@ -749,12 +758,13 @@ export const WeekView = React.forwardRef(function WeekView({ anchor, activities,
 // Inicio le agrega al día: avisos de todo el día (vacaciones del equipo), lo
 // que vence a una hora (línea roja punteada) y la línea de la hora actual.
 function ChipDia({ c }) {
+  const { isDark } = useTheme();
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); c.onClick?.(); }} title={c.texto}
       className="flex w-full items-center gap-1 overflow-hidden rounded-md border px-1 text-left font-semibold leading-none"
-      style={{ height: CHIP_TAREA_H - 2, background: `${c.color}22`, borderColor: c.color, color: c.color }} data-testid="calendar-chip-dia">
+      style={{ height: CHIP_TAREA_H - 2, background: `${c.color}22`, borderColor: c.color, color: colorTexto(c.color, isDark) }} data-testid="calendar-chip-dia">
       {c.icono && <c.icono className="h-3 w-3 shrink-0" />}
-      <span className="truncate text-[10px]">{c.texto}</span>
+      <span className="truncate text-[11px] sm:text-[10px]">{c.texto}</span>
     </button>
   );
 }
@@ -780,7 +790,7 @@ function LineaAhora() {
   return (
     <div className="pointer-events-none absolute -left-1.5 right-0 z-30 border-t-2 border-[#ec9032]" style={{ top: topDe(hhmm) }} data-testid="calendar-ahora">
       <span className="absolute -left-0 -top-[6px] h-2.5 w-2.5 rounded-full bg-[#ec9032]" />
-      <span className="absolute right-2 -top-[10px] rounded-full bg-[#ec9032] px-2 py-px text-[10px] font-semibold text-white">Ahora {fmtHora(hhmm)}</span>
+      <span className="absolute right-2 -top-[10px] rounded-full bg-[#c2410c] px-2 py-px text-[11px] sm:text-[10px] font-semibold text-white">Ahora {fmtHora(hhmm)}</span>
     </div>
   );
 }
@@ -817,7 +827,15 @@ export function DayView({ anchor, activities, onEventClick, onSlotClick, onEvent
           <BloquesDelDia evs={dayEvents} dia={anchor} isDark={isDark} onEventClick={onEventClick} onAbrirGrupo={setGrupo} grupoAbierto={grupo?.clave} ladoALadoDe2
             draggable={!!onEventMove} onDragStart={setDragEv} onDragEnd={() => setDragEv(null)} />
           {dayEvents.length === 0 && (
-            <div className="absolute inset-0 grid place-items-center text-sm text-muted-foreground pointer-events-none">No hay actividades este día</div>
+            <div className="pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2.5" style={{ top: HOUR_H * 2 + 6 }}>
+              <span className="rounded-full bg-card px-3 text-sm text-muted-foreground">No hay actividades este día</span>
+              {onNuevoEnDia && (
+                <button type="button" onClick={(e) => { e.stopPropagation(); onNuevoEnDia(ds); }} data-testid="dia-vacio-crear"
+                  className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-xl border bg-card px-4 text-sm font-semibold text-[#1e395e] shadow-sm hover:bg-muted dark:text-[#3cbef6]">
+                  <Plus className="h-4 w-4" />Crear actividad
+                </button>
+              )}
+            </div>
           )}
           {vencimientos.map((v) => <LineaVence key={v.id} v={v} />)}
           {marcarAhora && ds === ymd(new Date()) && <LineaAhora />}
@@ -828,8 +846,11 @@ export function DayView({ anchor, activities, onEventClick, onSlotClick, onEvent
   );
 }
 
-export function MonthView({ anchor, activities, onEventClick, onSlotClick, onEventMove, tareas = [], onTareaClick }) {
+// onVerDia: en el teléfono cada día muestra puntitos y la cantidad (el texto no
+// cabe) y al tocarlo abre ese día.
+export function MonthView({ anchor, activities, onEventClick, onSlotClick, onEventMove, tareas = [], onTareaClick, onVerDia }) {
   const { isDark } = useTheme();
+  const resumido = useEsMovil() && !!onVerDia;
   const [dragEv, setDragEv] = React.useState(null);
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const gridStart = startOfWeek(first);
@@ -881,19 +902,39 @@ export function MonthView({ anchor, activities, onEventClick, onSlotClick, onEve
           const dayEvents = activities.filter((a) => a.date === ds && !esVariosDias(a)).sort((a, b) => a.start_time.localeCompare(b.start_time));
           const inMonth = day.getMonth() === anchor.getMonth();
           const isToday = ds === todayStr;
+          const tareasDia = tareasDeDia(tareas, ds);
+          if (resumido) {
+            const colores = [...tareasDia.map((t) => (t.estado === 'cerrada' ? '#94a3b8' : t.vencida ? '#dc2626' : '#ec9032')), ...dayEvents.map((ev) => evStyle(ev, isDark).solid)];
+            const total = activities.filter((a) => ocupaDia(a, ds)).length + tareasDia.length;
+            return (
+              <button key={ds} type="button" onClick={() => onVerDia(day)} data-testid="mes-dia"
+                aria-label={`${DIAS[day.getDay()]} ${day.getDate()}, ${total ? `${total} en la agenda` : 'libre'}`}
+                className={`flex min-h-[68px] flex-col items-center rounded-[14px] border p-1.5 ${inMonth ? 'bg-card' : 'bg-muted/30'}`}>
+                <span className={`grid h-7 w-7 place-items-center rounded-full text-sm font-medium ${isToday ? 'bg-[#1e395e] text-white dark:bg-[#3cbef6] dark:text-[#0a1220]' : inMonth ? 'text-foreground' : 'text-muted-foreground'}`}>{day.getDate()}</span>
+                <span className="flex flex-col items-center" style={{ paddingTop: franja }}>
+                  {colores.length > 0 && (
+                    <>
+                      <span className="mt-1 flex gap-[3px]">{colores.slice(0, 3).map((c, i) => <i key={i} className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />)}</span>
+                      {colores.length > 3 && <span className="mt-0.5 text-[11px] font-medium leading-none text-muted-foreground">{colores.length}</span>}
+                    </>
+                  )}
+                </span>
+              </button>
+            );
+          }
           return (
             <div key={ds} onClick={() => onSlotClick?.(ds)}
               onDragOver={(e) => { if (dragEv) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } }}
               onDrop={(e) => { e.preventDefault(); if (dragEv) { onEventMove?.(dragEv, ds, dragEv.start_time); setDragEv(null); } }}
               className={`min-h-[104px] rounded-[14px] border p-1.5 cursor-pointer transition-shadow hover:shadow-card ${inMonth ? 'bg-card' : 'bg-muted/30'}`}>
               <div className="flex justify-end">
-                <span className={`text-xs font-medium grid place-items-center h-6 w-6 rounded-full ${isToday ? 'bg-[#1e395e] text-white' : inMonth ? 'text-foreground' : 'text-muted-foreground/50'}`}>{day.getDate()}</span>
+                <span className={`text-xs font-medium grid place-items-center h-6 w-6 rounded-full ${isToday ? 'bg-[#1e395e] text-white' : inMonth ? 'text-foreground' : 'text-muted-foreground'}`}>{day.getDate()}</span>
               </div>
               {/* espacio reservado para las barras de varios días de la semana */}
               <div className="space-y-1 mt-0.5" style={{ paddingTop: franja }}>
                 {tareasDeDia(tareas, ds).map((t) => <ChipTarea key={t.id} t={t} onClick={onTareaClick} />)}
                 {dayEvents.slice(0, 3).map((ev) => {
-                  const { solid, tint } = evStyle(ev, isDark);
+                  const { solid, tint, texto } = evStyle(ev, isDark);
                   return (
                     <button key={ev.id}
                       draggable={!!onEventMove && !ev.mant}
@@ -902,7 +943,7 @@ export function MonthView({ anchor, activities, onEventClick, onSlotClick, onEve
                       onClick={(e) => { e.stopPropagation(); onEventClick?.(ev); }}
                       className={`w-full flex items-center gap-1 rounded-md px-1.5 py-0.5 text-left hover:opacity-90 ${onEventMove ? 'cursor-grab active:cursor-grabbing' : ''}`} style={{ background: tint, border: ev.pending ? `1px dashed ${solid}` : 'none' }}>
                       <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: solid }} />
-                      <span className="text-[10px] font-medium truncate" style={{ color: solid }}>{fmtHora(ev.start_time)} {ev.mant && <IconoMant />}{seRepite(ev) && <IconoRepite />}{ev.title}</span>
+                      <span className="text-[10px] font-medium truncate" style={{ color: texto }}>{fmtHora(ev.start_time)} {ev.mant && <IconoMant />}{seRepite(ev) && <IconoRepite />}{ev.title}</span>
                     </button>
                   );
                 })}

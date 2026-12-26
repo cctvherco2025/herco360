@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Building2, Plus, MapPin, Users as UsersIcon, CircleCheck, CircleX, Bookmark, Ban, Flag, Clock, Calendar, ChevronLeft, ChevronRight, QrCode, Copy, Download } from 'lucide-react';
+import { Building2, Plus, Users as UsersIcon, CircleCheck, CircleX, Bookmark, Ban, Flag, Clock, Calendar, ChevronLeft, ChevronRight, QrCode, Copy, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { QRCodeCanvas } from 'qrcode.react';
 import api from '@/lib/api';
@@ -16,6 +16,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import SelectorHora, { unaHoraDespues } from '@/components/SelectorHora';
+import useTono from '@/lib/useTono';
+import SalaHoy, { LeyendaSala } from '@/components/SalaHoy';
 
 const ICONS = { CircleCheck, CircleX, Bookmark, Ban, Flag };
 const DC_BLOCK_START = '08:00';
@@ -55,11 +57,13 @@ function mondayBlocks(anchor) {
 }
 
 function StatusBadge({ status, size = 'sm' }) {
-  const s = ROOM_STATES[status] || ROOM_STATES['Disponible'];
+  // «Bloqueado» (lunes de Dirección Comercial) no es un estado de la base: va en vino, no en verde
+  const s = status === 'Bloqueado' ? { icon: 'Ban', solid: '#712146', bg: 'rgba(113,33,70,0.14)' } : ROOM_STATES[status] || ROOM_STATES['Disponible'];
   const Icon = ICONS[s.icon] || CircleCheck;
+  const tono = useTono();
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full font-semibold ${size === 'lg' ? 'px-4 py-2 text-base' : 'px-2.5 py-1 text-xs'}`}
-      style={{ background: s.bg, color: s.solid }} data-testid="meeting-room-status-badge">
+      style={{ background: s.bg, color: tono(s.solid) }} data-testid="meeting-room-status-badge">
       <Icon className={size === 'lg' ? 'h-5 w-5' : 'h-3.5 w-3.5'} /> {status}
     </span>
   );
@@ -76,6 +80,7 @@ function SalaDeJuntasPagina() {
   const { user } = useAuth();
   const [rooms, setRooms] = useState([]);
   const [reservations, setReservations] = useState([]);
+  const [estado, setEstado] = useState(null); // null: consultando, false: falló, true: al día
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ title: '', date: ymd(new Date()), start_time: '09:00', end_time: '10:00', notes: '' });
   const [saving, setSaving] = useState(false);
@@ -84,6 +89,7 @@ function SalaDeJuntasPagina() {
   const [qrOpen, setQrOpen] = useState(false);
   const [detailRes, setDetailRes] = useState(null);
   const [dayView, setDayView] = useState(null);
+  const [verHistorial, setVerHistorial] = useState(8);
 
   // Mobile-friendly: tapping a day shows WHO has the room that day.
   const openDay = (ds) => {
@@ -117,13 +123,12 @@ function SalaDeJuntasPagina() {
   const load = useCallback(async () => {
     try {
       const [r, res] = await Promise.all([api.get('/rooms'), api.get('/reservations')]);
-      setRooms(r.data); setReservations(res.data);
-    } catch (e) {}
+      setRooms(r.data); setReservations(res.data); setEstado(true);
+    } catch (e) { setEstado((v) => (v === null ? false : v)); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
   const room = rooms[0];
-  const status = room?.current_status || 'Disponible';
 
   // Calendar events from reservations (color by status), excludes cancelled to keep the calendar clean
   const calendarEvents = [
@@ -138,10 +143,13 @@ function SalaDeJuntasPagina() {
       })),
   ];
 
-  const openReserve = (dateStr) => {
+  // para la tarjeta de hoy: el bloqueo del lunes no depende del mes que se esté viendo
+  const eventosHoy = [...mondayBlocks(new Date()), ...calendarEvents.filter((e) => !e.locked)];
+
+  const openReserve = (dateStr, horas) => {
     if (typeof dateStr === 'string') {
       // Mondays are only blocked 08:00-16:00 — default to right after the block so the form opens valid.
-      const times = isMondayStr(dateStr) ? { start_time: DC_BLOCK_END, end_time: '17:00' } : { start_time: '09:00', end_time: '10:00' };
+      const times = horas || (isMondayStr(dateStr) ? { start_time: DC_BLOCK_END, end_time: '17:00' } : { start_time: '09:00', end_time: '10:00' });
       setForm({ title: '', date: dateStr, ...times, notes: '' });
     } else {
       const d = ymd(new Date());
@@ -180,9 +188,14 @@ function SalaDeJuntasPagina() {
   const finalize = async (id) => { try { await api.post(`/reservations/${id}/finalize`); toast.success('Reserva finalizada'); setDetailRes(null); load(); } catch (e) { toast.error('Error'); } };
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const activeRes = reservations.filter((r) => r.status === 'Reservada' || r.status === 'Ocupada')
+  // una reserva cuya hora ya pasó no está activa aunque nadie la haya finalizado: va al historial
+  const ahora = new Date();
+  const ahoraTxt = `${ymd(ahora)} ${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+  const abierta = (r) => r.status === 'Reservada' || r.status === 'Ocupada';
+  const yaPaso = (r) => `${r.date} ${r.end_time}` <= ahoraTxt;
+  const activeRes = reservations.filter((r) => abierta(r) && !yaPaso(r))
     .sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
-  const pastRes = reservations.filter((r) => r.status === 'Cancelada' || r.status === 'Finalizada')
+  const pastRes = reservations.filter((r) => r.status === 'Cancelada' || r.status === 'Finalizada' || (abierta(r) && yaPaso(r)))
     .sort((a, b) => (b.date + b.start_time).localeCompare(a.date + a.start_time));
 
   const rangeLabel = () => {
@@ -202,7 +215,7 @@ function SalaDeJuntasPagina() {
       
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
   <div>
-    <h1 className="font-heading text-2xl sm:text-3xl font-semibold">Sala de Juntas</h1>
+    <h1 className="font-heading text-2xl sm:text-3xl font-semibold flex items-center gap-2"><Building2 className="h-7 w-7 text-[#00a5df]" /> Sala de Juntas</h1>
     <p className="text-muted-foreground text-sm mt-0.5">Consulta el estado y gestiona las reservas</p>
   </div>
   <div className="flex items-center gap-2">
@@ -211,50 +224,21 @@ function SalaDeJuntasPagina() {
   </div>
 </div>
 
-      {/* Hero status card */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-        className="rounded-[20px] border shadow-card p-6 sm:p-8 mb-6 relative overflow-hidden auth-bg">
-        <div className="relative flex flex-col sm:flex-row sm:items-center gap-6">
-          <div className="h-20 w-20 rounded-2xl grid place-items-center bg-white/70 backdrop-blur shadow-card">
-            <Building2 className="h-10 w-10 text-[#1e395e]" />
-          </div>
-          <div className="flex-1">
-            <h2 className="font-heading text-2xl font-semibold text-[#1e395e]">{room?.name || 'Sala de Juntas Principal'}</h2>
-            <div className="flex flex-wrap items-center gap-4 mt-2 text-sm text-[#5b667a]">
-              <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4" /> {room?.location || 'Edificio Corporativo HERCO'}</span>
-              <span className="inline-flex items-center gap-1.5"><UsersIcon className="h-4 w-4" /> Capacidad {room?.capacity || 12} personas</span>
-            </div>
-          </div>
-          <div className="flex flex-col items-start sm:items-end gap-2">
-            <StatusBadge status={status} size="lg" />
-            {room?.current_reservation && (
-              <p className="text-xs text-[#5b667a]">{room.current_reservation.title} · {fmtRangoHoras(room.current_reservation.start_time, room.current_reservation.end_time)}</p>
-            )}
-          </div>
-        </div>
-      </motion.div>
+      <SalaHoy room={room} eventos={eventosHoy} estado={estado} onReservar={openReserve} onDetalle={openDetail} onRefrescar={load} />
 
       {/* Calendar */}
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.04 }}
-        className="rounded-[18px] bg-card border shadow-card p-4 sm:p-5 mb-6">
+        className="rounded-[18px] bg-card border shadow-card p-4 sm:p-5 mb-4">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1 rounded-xl border bg-card p-1">
-              <button onClick={() => move(-1)} className="p-1.5 rounded-lg hover:bg-muted" data-testid="room-cal-prev"><ChevronLeft className="h-4 w-4" /></button>
-              <button onClick={() => setAnchor(new Date())} className="px-3 py-1 text-sm font-medium rounded-lg hover:bg-muted" data-testid="room-cal-today">Hoy</button>
-              <button onClick={() => move(1)} className="p-1.5 rounded-lg hover:bg-muted" data-testid="room-cal-next"><ChevronRight className="h-4 w-4" /></button>
+              <button onClick={() => move(-1)} aria-label="Anterior" className="p-3 sm:p-1.5 rounded-lg hover:bg-muted" data-testid="room-cal-prev"><ChevronLeft className="h-4 w-4" /></button>
+              <button onClick={() => setAnchor(new Date())} className="px-3 py-2.5 sm:py-1 text-sm font-medium rounded-lg hover:bg-muted" data-testid="room-cal-today">Hoy</button>
+              <button onClick={() => move(1)} aria-label="Siguiente" className="p-3 sm:p-1.5 rounded-lg hover:bg-muted" data-testid="room-cal-next"><ChevronRight className="h-4 w-4" /></button>
             </div>
             <span className="text-sm font-medium">{rangeLabel()}</span>
           </div>
           <div className="flex items-center gap-3">
-            {/* status legend */}
-            <div className="hidden md:flex items-center gap-3">
-              {['Reservada', 'Ocupada', 'Finalizada'].map((st) => (
-                <span key={st} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: ROOM_STATES[st].solid }} /> {st}
-                </span>
-              ))}
-            </div>
             <Tabs value={view} onValueChange={setView}>
               <TabsList className="rounded-xl">
                 <TabsTrigger value="Día" className="rounded-lg text-xs" data-testid="room-view-dia">Día</TabsTrigger>
@@ -264,18 +248,14 @@ function SalaDeJuntasPagina() {
             </Tabs>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground mb-3">Haz clic en una fecha para reservar la sala ese día. <span className="text-[#712146] font-medium">Los lunes de 08:00 a 16:00 están reservados para Dirección Comercial; después de las 16:00 la sala queda libre.</span></p>
+        <p className="text-xs text-muted-foreground mb-3">Toca una fecha para reservar la sala ese día. <span className="text-[#712146] dark:text-[#e59ab8] font-medium">Los lunes de 08:00 a 16:00 están reservados para Dirección Comercial; después de las 16:00 la sala queda libre.</span></p>
         <div className="overflow-hidden">
-          {view === 'Mes' && <MonthView anchor={anchor} activities={calendarEvents} onEventClick={openDetail} onSlotClick={(ds) => openDay(ds)} />}
+          {view === 'Mes' && <MonthView anchor={anchor} onVerDia={(d) => openDay(ymd(d))} activities={calendarEvents} onEventClick={openDetail} onSlotClick={(ds) => openDay(ds)} />}
           {view === 'Semana' && <WeekView anchor={anchor} activities={calendarEvents} onEventClick={openDetail} onSlotClick={(ds) => openReserve(ds)} />}
           {view === 'Día' && <DayView anchor={anchor} activities={calendarEvents} onEventClick={openDetail} onSlotClick={(ds) => openReserve(ds)} />}
         </div>
+        <LeyendaSala />
       </motion.div>
-
-      {/* State legend */}
-      <div className="flex flex-wrap gap-2 mb-6">
-        {Object.keys(ROOM_STATES).map((st) => <StatusBadge key={st} status={st} />)}
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.06 }}
@@ -309,15 +289,18 @@ function SalaDeJuntasPagina() {
           <h3 className="font-heading font-semibold mb-4 flex items-center gap-2"><Flag className="h-4 w-4 text-[#8a8b8b]" /> Historial</h3>
           <div className="space-y-3">
             {pastRes.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">Sin historial reciente</p>}
-            {pastRes.map((r) => (
+            {pastRes.slice(0, verHistorial).map((r) => (
               <div key={r.id} className="rounded-xl border p-4 flex items-start justify-between gap-3 opacity-80">
                 <div className="min-w-0">
                   <p className="font-medium truncate">{r.title}</p>
                   <p className="text-xs text-muted-foreground mt-1">{capitalize(fullDateEs(r.date))} · {fmtRangoHoras(r.start_time, r.end_time)}</p>
                 </div>
-                <StatusBadge status={r.status} />
+                <StatusBadge status={abierta(r) ? 'Finalizada' : r.status} />
               </div>
             ))}
+            {pastRes.length > verHistorial && (
+              <Button variant="outline" onClick={() => setVerHistorial((n) => n + 20)} className="h-11 w-full rounded-xl" data-testid="sala-historial-mas">Ver más ({pastRes.length - verHistorial})</Button>
+            )}
           </div>
         </motion.div>
       </div>
@@ -328,14 +311,14 @@ function SalaDeJuntasPagina() {
           <DialogHeader><DialogTitle className="font-heading">Reservar Sala de Juntas</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5"><Label>Motivo / Título</Label><Input value={form.title} onChange={set('title')} placeholder="Ej. Reunión de planeación" className="h-11" data-testid="reservation-title-input" /></div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1.5"><Label>Fecha</Label><Input type="date" min={ymd(new Date())} value={form.date} onChange={set('date')} className="h-11" data-testid="reservation-date-input" /></div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5 max-sm:col-span-2"><Label>Fecha</Label><Input type="date" min={ymd(new Date())} value={form.date} onChange={set('date')} className="h-11" data-testid="reservation-date-input" /></div>
               <div className="space-y-1.5"><Label>Inicio</Label><SelectorHora value={form.start_time} onChange={(v) => setForm({ ...form, start_time: v, end_time: unaHoraDespues(v) })} className="h-11" aria-label="Hora de inicio" /></div>
               <div className="space-y-1.5"><Label>Fin</Label><SelectorHora value={form.end_time} onChange={(v) => setForm({ ...form, end_time: v })} className="h-11" aria-label="Hora de fin" /></div>
             </div>
             <div className="space-y-1.5"><Label>Notas</Label><Textarea value={form.notes} onChange={set('notes')} rows={2} placeholder="Detalles adicionales…" /></div>
             {mondayBlockConflict(form.date, form.start_time, form.end_time) && (
-              <div className="rounded-xl bg-[rgba(113,33,70,0.1)] text-[#712146] text-xs font-medium px-3 py-2 flex items-center gap-2">
+              <div className="rounded-xl bg-[rgba(113,33,70,0.1)] text-[#712146] dark:text-[#e59ab8] text-xs font-medium px-3 py-2 flex items-center gap-2">
                 <Ban className="h-4 w-4 shrink-0" /> Los lunes de 08:00 a 16:00 la sala está reservada para Dirección Comercial. Elige un horario fuera de ese rango.
               </div>
             )}
@@ -392,7 +375,7 @@ function SalaDeJuntasPagina() {
                 {detailRes.notes && <p className="text-sm text-muted-foreground pt-1 border-t">{detailRes.notes}</p>}
               </div>
               {detailRes.locked && (
-                <div className="rounded-xl bg-[rgba(113,33,70,0.1)] text-[#712146] text-xs font-medium px-3 py-2 flex items-center gap-2">
+                <div className="rounded-xl bg-[rgba(113,33,70,0.1)] text-[#712146] dark:text-[#e59ab8] text-xs font-medium px-3 py-2 flex items-center gap-2">
                   <Ban className="h-4 w-4 shrink-0" /> Espacio fijo semanal para Dirección Comercial (lunes, 08:00-16:00). Después de las 16:00 la sala queda disponible.
                 </div>
               )}

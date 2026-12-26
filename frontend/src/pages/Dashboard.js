@@ -213,10 +213,10 @@ function TiraSemana({ lunes, dia, onDia, onMover, cosasDe, enTarjeta = false }) 
             <button key={ds} onClick={() => onDia(d)} aria-pressed={sel} data-testid="inicio-dia"
               aria-label={`${DIAS[d.getDay()]} ${d.getDate()}, ${total ? `${total} ${total === 1 ? 'actividad' : 'actividades'}` : 'libre'}`}
               className="group min-w-0 rounded-xl py-0.5 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00a5df]">
-              <span className={`block text-[11px] uppercase tracking-[0.06em] ${esHoy ? 'font-semibold text-[#ec9032]' : 'font-medium text-muted-foreground'}`}>
+              <span className={`block text-[11px] uppercase tracking-[0.06em] ${esHoy ? 'font-semibold text-[#b45309] dark:text-[#f5b56b]' : 'font-medium text-muted-foreground'}`}>
                 {esHoy ? 'Hoy' : DIA_CORTO[d.getDay()]}
               </span>
-              <span className={`mx-auto mt-1.5 grid h-9 w-9 sm:h-[42px] sm:w-[42px] place-items-center rounded-full font-heading text-[17px] sm:text-[19px] font-semibold tabular-nums transition-colors ${sel ? 'bg-[#1e395e] text-white dark:bg-[#3cbef6] dark:text-[#0a1220]' : esHoy ? 'text-[#ec9032] group-hover:bg-muted' : 'group-hover:bg-muted'}`}>
+              <span className={`mx-auto mt-1.5 grid h-9 w-9 sm:h-[42px] sm:w-[42px] place-items-center rounded-full font-heading text-[17px] sm:text-[19px] font-semibold tabular-nums transition-colors ${sel ? 'bg-[#1e395e] text-white dark:bg-[#3cbef6] dark:text-[#0a1220]' : esHoy ? 'text-[#b45309] dark:text-[#f5b56b] group-hover:bg-muted' : 'group-hover:bg-muted'}`}>
                 {d.getDate()}
               </span>
               <span className="mt-[7px] flex h-1.5 justify-center gap-[3px]">
@@ -302,13 +302,16 @@ const horaPartida = (h) => {
   return [n, r.join('').replace(/\s/g, '')];
 };
 const iniciales = (n) => (n || '').split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
-// "4 vacaciones · 2 permisos · 1 incapacidad"
+// "4 de vacaciones · 2 permisos · 1 incapacidad"
 const resumenTipos = (lista) => {
   const c = {};
   lista.forEach((v) => { const t = (v.type || 'Vacaciones').toLowerCase(); c[t] = (c[t] || 0) + 1; });
-  const plural = (t, n) => (n === 1 || t.endsWith('s') ? t : (/[aeiou]$/.test(t) ? `${t}s` : `${t}es`));
+  const plural = (t, n) => (t === 'vacaciones' ? 'de vacaciones' : n === 1 || t.endsWith('s') ? t : (/[aeiou]$/.test(t) ? `${t}s` : `${t}es`));
   return Object.entries(c).map(([t, n]) => `${n} ${plural(t, n)}`).join(' · ');
 };
+
+// Lo que ya está aprobado cuenta como ausente; lo que espera aprobación va aparte.
+const partirAusentes = (lista) => ({ ausentes: lista.filter((v) => v.status !== 'pending'), pendientes: lista.filter((v) => v.status === 'pending') });
 
 // Quién del equipo falta el día elegido (vacaciones, permisos, incapacidades):
 // avatares con iniciales y, al tocar, la lista.
@@ -317,21 +320,24 @@ function TarjetaAusentes({ lista, esHoy, dia }) {
   const [abierta, setAbierta] = useState(false);
   if (!lista.length) return null;
   const cuando = esHoy ? 'hoy' : `el ${DIAS[dia.getDay()]} ${dia.getDate()}`;
+  const { ausentes, pendientes } = partirAusentes(lista);
+  const caras = ausentes.length ? ausentes : pendientes;
+  const detalle = [ausentes.length && resumenTipos(ausentes), pendientes.length && `${pendientes.length} por aprobar`].filter(Boolean).join(' · ');
   return (
     <section className="rounded-[20px] border bg-card shadow-card" data-testid="inicio-ausentes">
       <button type="button" onClick={() => setAbierta((x) => !x)} aria-expanded={abierta}
-        className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+        className="flex w-full items-center gap-3 px-4 py-2.5 text-left">
         <span className="flex shrink-0 -space-x-2">
-          {lista.slice(0, 3).map((v) => (
+          {caras.slice(0, 3).map((v) => (
             <span key={v.id} className="grid h-9 w-9 place-items-center rounded-full border-2 border-card bg-[#fde9d3] text-[11px] font-semibold text-[#9a5a12] dark:bg-[#4a2f12] dark:text-[#f5b56b]">{iniciales(v.user_name)}</span>
           ))}
-          {lista.length > 3 && (
-            <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-card bg-muted text-[11px] font-semibold text-muted-foreground">+{lista.length - 3}</span>
+          {caras.length > 3 && (
+            <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-card bg-muted text-[11px] font-semibold text-muted-foreground">+{caras.length - 3}</span>
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-heading text-[15px] font-semibold">{lista.length} {lista.length === 1 ? 'ausente' : 'ausentes'} {cuando}</span>
-          <span className="block truncate text-[13px] text-muted-foreground">{resumenTipos(lista)}</span>
+          <span className="block font-heading text-[15px] font-semibold">{ausentes.length ? `${ausentes.length} ${ausentes.length === 1 ? 'ausente' : 'ausentes'} ${cuando}` : `Nadie falta ${cuando}`}</span>
+          <span className="block truncate text-[13px] text-muted-foreground">{detalle}</span>
         </span>
         <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${abierta ? 'rotate-180' : ''}`} />
       </button>
@@ -355,7 +361,7 @@ function TarjetaAusentes({ lista, esHoy, dia }) {
 
 // Vista Lista del día: lo de todo el día primero, luego por hora; las tareas
 // y los vencimientos con su color.
-function ListaDia({ evs, ds, tareas, vences, onEvento, onTarea, onVence, isDark }) {
+function ListaDia({ evs, ds, tareas, vences, onNuevo, onEvento, onTarea, onVence, isDark }) {
   const filas = [
     ...evs.map((a) => {
       const largo = esVariosDias(a) || a.all_day;
@@ -371,7 +377,17 @@ function ListaDia({ evs, ds, tareas, vences, onEvento, onTarea, onVence, isDark 
     ...vences.map((v) => ({ id: v.id, orden: v.hora || '23:59', color: '#dc2626', hora: v.hora ? fmtHora(v.hora) : 'Hoy', fin: 'vence', titulo: v.texto, onClick: () => onVence(v) })),
   ].sort((a, b) => a.orden.localeCompare(b.orden));
   if (!filas.length) {
-    return <p className="rounded-[20px] border bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-card">No hay actividades este día</p>;
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-[20px] border bg-card px-4 py-6 text-center shadow-card">
+        <p className="text-sm text-muted-foreground">No hay actividades este día</p>
+        {onNuevo && (
+          <button type="button" onClick={onNuevo} data-testid="inicio-vacio-crear"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl border px-4 text-sm font-semibold text-[#1e395e] hover:bg-muted dark:text-[#3cbef6]">
+            <Plus className="h-4 w-4" />Crear actividad
+          </button>
+        )}
+      </div>
+    );
   }
   return (
     <ul className="divide-y rounded-[20px] border bg-card shadow-card" data-testid="inicio-lista">
@@ -423,7 +439,7 @@ function SemanaCuadros({ lunes, dia, onDia, onMover, evsDe, ausentesDe, onAgenda
             <button key={ds} onClick={() => onDia(d)} aria-pressed={sel} data-testid="inicio-dia"
               aria-label={`${DIAS[d.getDay()]} ${d.getDate()}, ${evs.length ? `${evs.length} ${evs.length === 1 ? 'actividad' : 'actividades'}` : 'libre'}`}
               className={`flex min-h-[96px] min-w-0 flex-col rounded-[14px] border p-2 xl:min-h-[132px] xl:p-2.5 text-left transition-colors ${sel ? 'border-transparent bg-[#1e395e] text-white dark:bg-[#3cbef6] dark:text-[#0a1220]' : 'bg-card hover:bg-muted/50'}`}>
-              <span className={`truncate text-[11px] xl:text-[12px] font-semibold uppercase tracking-[0.04em] ${sel ? '' : esHoy ? 'text-[#ec9032]' : 'text-muted-foreground'}`}>{esHoy ? 'Hoy' : DIA_CORTO[d.getDay()]}</span>
+              <span className={`truncate text-[11px] xl:text-[12px] font-semibold uppercase tracking-[0.04em] ${sel ? '' : esHoy ? 'text-[#b45309] dark:text-[#f5b56b]' : 'text-muted-foreground'}`}>{esHoy ? 'Hoy' : DIA_CORTO[d.getDay()]}</span>
               <span className="font-heading text-[20px] font-semibold leading-tight tabular-nums xl:text-[22px]">{d.getDate()}</span>
               <span className="mt-2 flex h-1.5 gap-[3px] xl:hidden">
                 {evs.slice(0, 3).map((a) => <i key={`${a.id}-${a.date}`} className={`h-[5px] w-[5px] rounded-full ${sel ? 'bg-white' : 'bg-[#00a5df]'}`} />)}
@@ -481,12 +497,13 @@ function AusentesInicio({ lista, esHoy, dia }) {
   const [porAprobar, setPorAprobar] = useState([]);
   useEffect(() => { api.get('/vacations/to-review').then(({ data }) => setPorAprobar(data)).catch(() => {}); }, []);
   const cuando = esHoy ? 'hoy' : `el ${DIAS[dia.getDay()]} ${dia.getDate()}`;
+  const { ausentes, pendientes } = partirAusentes(lista);
   return (
     <section className="rounded-[20px] border bg-card p-5 shadow-card" data-testid="inicio-ausentes">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="font-heading text-[17px] font-semibold">{lista.length ? `${lista.length} ${lista.length === 1 ? 'ausente' : 'ausentes'} ${cuando}` : `Nadie falta ${cuando}`}</h2>
-          {lista.length > 0 && <p className="text-[13px] text-muted-foreground">{resumenTipos(lista)}</p>}
+          <h2 className="font-heading text-[17px] font-semibold">{ausentes.length ? `${ausentes.length} ${ausentes.length === 1 ? 'ausente' : 'ausentes'} ${cuando}` : `Nadie falta ${cuando}`}</h2>
+          {lista.length > 0 && <p className="text-[13px] text-muted-foreground">{[ausentes.length && resumenTipos(ausentes), pendientes.length && `${pendientes.length} por aprobar`].filter(Boolean).join(' · ')}</p>}
         </div>
         <button onClick={() => navigate('/vacaciones')} className="shrink-0 pt-0.5 text-sm font-semibold text-[#1e395e] hover:underline dark:text-[#3cbef6]">Ver todas</button>
       </div>
@@ -740,17 +757,17 @@ export default function Dashboard() {
     return (
       <div className="space-y-3.5 pb-24 pt-1" data-testid="inicio-movil">
         <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-          className={`relative isolate overflow-hidden rounded-[22px] border bg-card px-5 pb-5 shadow-card ${navidad ? 'pt-8' : 'pt-5'}`}>
+          className={`relative isolate overflow-hidden rounded-[22px] border bg-card px-5 pb-3.5 shadow-card ${navidad ? 'pt-7' : 'pt-4'}`}>
           {navidad && <Nieve copos={22} />}
           {navidad && <Luces />}
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{DIAS[ahoraD.getDay()]} {ahoraD.getDate()} de {MESES[ahoraD.getMonth()]}</p>
-              <h1 className="font-heading text-[28px] font-semibold leading-[1.15] text-foreground">{greetingEs()},<br />{user?.name?.split(' ')[0]}</h1>
+              <h1 className="font-heading text-[22px] font-semibold leading-[1.2] text-foreground">{greetingEs()}, {user?.name?.split(' ')[0]}</h1>
+              {navidad && <SaludoNavidad className="mt-2.5 whitespace-nowrap !gap-1.5 !px-2.5 !py-1 !text-xs" />}
             </div>
-            {navidad && <Arbolito className="h-[92px] w-[70px] shrink-0" />}
+            {navidad && <Arbolito className="h-[74px] w-[56px] shrink-0" />}
           </div>
-          {navidad && <SaludoNavidad className="mt-4 text-[13px]" />}
         </motion.section>
 
         {destacada && (
@@ -786,7 +803,7 @@ export default function Dashboard() {
             <h2 className="font-heading text-[20px] font-semibold leading-tight">{tituloDia}</h2>
             <p className="text-[13px] text-muted-foreground">
               {delDia} {delDia === 1 ? 'actividad' : 'actividades'}{vencesDia.length ? ` · ${vencesDia.length} ${vencesDia.length === 1 ? 'vencimiento' : 'vencimientos'}` : ''}
-              {!esHoy && <button onClick={() => setDia(new Date())} className="ml-2 font-medium text-[#00a5df]">Ir a hoy</button>}
+              {!esHoy && <button onClick={() => setDia(new Date())} className="ml-2 font-semibold text-[#0077a8] dark:text-[#3cbef6]">Ir a hoy</button>}
             </p>
           </div>
           <div className="flex shrink-0 rounded-[12px] bg-muted p-1" role="tablist" data-testid="inicio-vista">
@@ -797,7 +814,7 @@ export default function Dashboard() {
 
         <div data-tour="inicio-agenda" data-testid="dashboard-today-activities-card">
           {vistaDia === 'lista' ? (
-            <ListaDia evs={evsDia} ds={ds} tareas={tareas} vences={vencesDia} isDark={isDark}
+            <ListaDia onNuevo={() => openNew(ds)} evs={evsDia} ds={ds} tareas={tareas} vences={vencesDia} isDark={isDark}
               onEvento={openEvent} onTarea={(t) => navigate(`/tareas/${t.id}`)} onVence={(v) => navigate(v.ruta)} />
           ) : (
             <div className="rounded-[20px] border bg-card p-3 shadow-card">
@@ -819,7 +836,8 @@ export default function Dashboard() {
 
   if (conAgenda) {
     const conVacas = canAccessVacaciones(user);
-    const ausentesDe = (d) => vacas.filter((v) => v.user_id !== user?.id && v.start_date <= d && d <= v.end_date);
+    const enFechas = (d) => vacas.filter((v) => v.user_id !== user?.id && v.start_date <= d && d <= v.end_date);
+    const ausentesDe = (d) => partirAusentes(enFechas(d)).ausentes;
     const evsDe = (d) => enCalendario.filter((a) => ocupaDia(a, d)).sort((a, b) => (esVariosDias(a) ? '00:00' : a.start_time).localeCompare(esVariosDias(b) ? '00:00' : b.start_time));
     const sig = addDays(dia, 1); const sigDs = ymd(sig);
     const sigCargado = sigDs <= fin;
@@ -866,7 +884,7 @@ export default function Dashboard() {
                 <h2 className="font-heading text-[24px] font-semibold leading-tight">{esHoy ? `Hoy, ${DIAS[dia.getDay()]} ${dia.getDate()}` : capitalize(`${DIAS[dia.getDay()]} ${dia.getDate()} de ${MESES[dia.getMonth()]}`)}</h2>
                 <p className="text-sm text-muted-foreground">
                   {delDia} {delDia === 1 ? 'actividad' : 'actividades'}{vencesDia.length ? ` · ${vencesDia.length} ${vencesDia.length === 1 ? 'vencimiento' : 'vencimientos'}` : ''}
-                  {!esHoy && <button onClick={() => setDia(new Date())} className="ml-2 font-medium text-[#00a5df] hover:underline">Ir a hoy</button>}
+                  {!esHoy && <button onClick={() => setDia(new Date())} className="ml-2 font-medium text-[#0077a8] hover:underline dark:text-[#3cbef6]">Ir a hoy</button>}
                 </p>
               </div>
               <div className="flex items-center gap-1" role="tablist" data-testid="inicio-vista">
@@ -877,7 +895,7 @@ export default function Dashboard() {
             </div>
             <div data-tour="inicio-agenda" data-testid="dashboard-today-activities-card">
               {vistaDia === 'lista' ? (
-                <ListaDia evs={evsDe(ds)} ds={ds} tareas={tareas} vences={vencesDia} isDark={isDark}
+                <ListaDia onNuevo={() => openNew(ds)} evs={evsDe(ds)} ds={ds} tareas={tareas} vences={vencesDia} isDark={isDark}
                   onEvento={openEvent} onTarea={(t) => navigate(`/tareas/${t.id}`)} onVence={(v) => navigate(v.ruta)} />
               ) : (
                 <div className="rounded-[20px] border bg-card p-4 shadow-card">
@@ -891,7 +909,7 @@ export default function Dashboard() {
           {(destacada || conVacas) && (
             <div className="min-w-0 space-y-5 lg:sticky lg:top-4">
               {destacada && <TarjetaAhora ev={destacada} enCurso={!!enCurso} faltan={faltan} onAbrir={() => openEvent(destacada)} onNota={() => openEvent(destacada, true)} />}
-              {conVacas && <AusentesInicio lista={ausentesDe(ds)} esHoy={esHoy} dia={dia} />}
+              {conVacas && <AusentesInicio lista={enFechas(ds)} esHoy={esHoy} dia={dia} />}
               {sigCargado && <TarjetaManana dia={sig} esHoy={esHoy} evs={evsDe(sigDs).length} ausentes={conVacas ? ausentesDe(sigDs).length : 0} onClick={() => setDia(sig)} />}
             </div>
           )}
@@ -959,7 +977,7 @@ export default function Dashboard() {
                 <span className="text-xs text-muted-foreground">
                   {delDia} {delDia === 1 ? 'actividad' : 'actividades'}{vencesDia.length ? ` · ${vencesDia.length} ${vencesDia.length === 1 ? 'vencimiento' : 'vencimientos'}` : ''}
                 </span>
-                {!esHoy && <button onClick={() => setDia(new Date())} className="text-xs font-medium text-[#00a5df] hover:underline">Ir a hoy</button>}
+                {!esHoy && <button onClick={() => setDia(new Date())} className="text-xs font-medium text-[#0077a8] hover:underline dark:text-[#3cbef6]">Ir a hoy</button>}
               </div>
             </div>
             <DayView anchor={dia} activities={enCalendario} onEventClick={openEvent} onSlotClick={(d, t) => openNew(d, t)} onNuevoEnDia={(d) => openNew(d)}

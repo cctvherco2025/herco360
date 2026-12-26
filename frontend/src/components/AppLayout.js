@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
+import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import EsperaCarga from '@/components/EsperaCarga';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
@@ -14,6 +14,13 @@ export default function AppLayout() {
   // «Más» de la barra de abajo: pantalla de menú completa (como Facebook)
   const [menuPantalla, setMenuPantalla] = useState(false);
   const location = useLocation();
+  const tipoNav = useNavigationType();
+
+  // Cada pantalla abre desde arriba (antes heredaba lo bajado en la anterior).
+  // Al volver con «atrás» se respeta la posición del navegador.
+  useLayoutEffect(() => {
+    if (tipoNav !== 'POP') window.scrollTo(0, 0);
+  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Radix (Popover/Dialog/DropdownMenu) bloquea el <body> con pointer-events:none mientras
   // está abierto. Si el componente se desmonta a mitad de su cierre (p. ej. al navegar

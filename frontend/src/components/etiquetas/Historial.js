@@ -21,6 +21,7 @@ import { ChipPicker, NativeSelect } from '@/components/recorridos/RecorridoWizar
 import {
   ResultadoPicker, EtiquetaPdfButton, CumplimientoHero, ConteoTiles, diferencia, contarResultados,
 } from '@/components/etiquetas/EtiquetasWizard';
+import useTono from '@/lib/useTono';
 
 function fmtAt(iso) {
   const d = parseApiDate(iso);
@@ -69,8 +70,9 @@ function AuthedImg({ url, className, onClick }) {
 
 export function PctChip({ pct, cfg }) {
   const c = ETQ_TONE_COLOR[etqTone(pct, cfg)] || '#9aa1ad';
+  const tono = useTono();
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-bold rounded-full px-2.5 py-1 whitespace-nowrap" style={{ color: c, background: `${c}1f` }}>
+    <span className="inline-flex items-center gap-1.5 text-xs font-bold rounded-full px-2.5 py-1 whitespace-nowrap" style={{ color: tono(c), background: `${c}1f` }}>
       <span className="h-2 w-2 rounded-full" style={{ background: c }} />{pct}%
     </span>
   );

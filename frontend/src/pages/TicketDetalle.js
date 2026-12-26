@@ -94,7 +94,7 @@ export default function TicketDetalle() {
 
   return (
     <div className="max-w-[1000px] mx-auto pt-2 space-y-4" data-testid="ticket-detalle">
-      <Link to="/formularios/tickets" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link to="/formularios/tickets" className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Seguimientos
       </Link>
 
@@ -148,7 +148,7 @@ export default function TicketDetalle() {
                     {ocupado === `linea-${ln.item_id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Camera className="h-4 w-4 mr-1.5" /> Foto de la corrección</>}
                   </Button>
                   <Button size="sm" variant={ln.corregida ? 'default' : 'outline'} disabled={!!ocupado}
-                    className={`rounded-xl ${ln.corregida ? 'bg-[#16a34a] hover:bg-[#15803d] text-white' : ''}`}
+                    className={`rounded-xl ${ln.corregida ? 'bg-[#15803d] hover:bg-[#166534] text-white' : ''}`}
                     onClick={() => marcarLinea(ln, !ln.corregida)} data-testid="ticket-linea-corregida">
                     <Check className="h-4 w-4 mr-1.5" /> {ln.corregida ? 'Corregida' : 'Marcar corregida'}
                   </Button>
@@ -185,7 +185,7 @@ export default function TicketDetalle() {
               <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} placeholder="Escribe un mensaje…" data-testid="ticket-texto" />
               <input ref={fotoMsg} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { setAdjuntos(Array.from(e.target.files || [])); e.target.value = ''; }} />
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <button type="button" onClick={() => fotoMsg.current?.click()} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+                <button type="button" onClick={() => fotoMsg.current?.click()} className="toque text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
                   <Camera className="h-3.5 w-3.5" /> {adjuntos.length ? `${adjuntos.length} foto${adjuntos.length === 1 ? '' : 's'}` : 'Adjuntar foto'}
                 </button>
                 <Button size="sm" variant="outline" className="rounded-xl" disabled={!!ocupado || (!texto.trim() && !adjuntos.length)} onClick={enviarMensaje}>
@@ -214,7 +214,7 @@ export default function TicketDetalle() {
                         {ocupado === 'reabrir' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Reabrir'}
                       </Button>
                     )}
-                    <Button className="flex-1 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white" disabled={!!ocupado}
+                    <Button className="flex-1 rounded-xl bg-[#15803d] hover:bg-[#166534] text-white" disabled={!!ocupado}
                       onClick={conTexto('cerrar', 'cerrar', deForm ? 'Seguimiento validado y cerrado' : 'Ticket cerrado: categoría validada')} data-testid="ticket-cerrar">
                       {ocupado === 'cerrar' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Validar y cerrar'}
                     </Button>

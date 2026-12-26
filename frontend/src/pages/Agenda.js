@@ -298,7 +298,7 @@ export default function Agenda() {
           <span className="min-w-0 flex-1 truncate text-center font-heading text-[17px] font-bold text-foreground">{rangoCorto()}</span>
           <button onClick={() => move(1)} aria-label="Siguiente" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-foreground active:bg-muted"><ChevronRight className="h-5 w-5" /></button>
           <button onClick={() => setAnchor(new Date())} data-testid="agenda-hoy-telefono"
-            className={`ml-1 h-9 shrink-0 rounded-full border bg-card px-4 text-sm font-semibold ${veHoy ? 'text-muted-foreground' : 'text-[#00a5df] border-[#00a5df]/40'}`}>Hoy</button>
+            className={`ml-1 h-9 shrink-0 rounded-full border bg-card px-4 text-sm font-semibold ${veHoy ? 'text-muted-foreground' : 'text-[#0077a8] border-[#00a5df]/40 dark:text-[#3cbef6]'}`}>Hoy</button>
         </div>
         <div className="mt-3 grid grid-cols-3 rounded-2xl bg-muted p-1">
           {['Día', 'Semana', 'Mes'].map((v) => (
@@ -329,13 +329,13 @@ export default function Agenda() {
           {otro && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm" style={{ borderColor: colorFor(otro.id) }} data-testid="agenda-viendo-otro">
               <span className="flex items-center gap-2 min-w-0"><Eye className="h-4 w-4 shrink-0" style={{ color: colorFor(otro.id) }} /><span className="truncate">Viendo el calendario de <b>{otro.name}</b></span></span>
-              <button onClick={() => setVisible({})} className="text-xs font-medium text-[#00a5df] hover:underline">Volver a mi calendario</button>
+              <button onClick={() => setVisible({})} className="text-xs font-medium text-[#0077a8] dark:text-[#3cbef6] hover:underline">Volver a mi calendario</button>
             </div>
           )}
           <div className="overflow-hidden">
             {view === 'Semana' && <WeekView anchor={anchor} onElegirDia={setAnchor} activities={enCalendario} onEventClick={openEvent} onSlotClick={(ds, t) => openNew(ds, t)} onEventMove={moveEvent} onNuevoEnDia={(ds) => openNew(ds)} tareas={tareasVista} onTareaClick={(t) => navTareas(`/tareas/${t.id}`)} />}
             {view === 'Día' && <DayView anchor={anchor} activities={enCalendario} onEventClick={openEvent} onSlotClick={(ds, t) => openNew(ds, t)} onEventMove={moveEvent} onNuevoEnDia={(ds) => openNew(ds)} tareas={tareasVista} onTareaClick={(t) => navTareas(`/tareas/${t.id}`)} />}
-            {view === 'Mes' && <MonthView anchor={anchor} activities={enCalendario} onEventClick={openEvent} onSlotClick={(ds) => openNew(ds)} onEventMove={moveEvent} tareas={tareasVista} onTareaClick={(t) => navTareas(`/tareas/${t.id}`)} />}
+            {view === 'Mes' && <MonthView anchor={anchor} onVerDia={(d) => { setAnchor(d); setView('Día'); window.scrollTo(0, 0); }} activities={enCalendario} onEventClick={openEvent} onSlotClick={(ds) => openNew(ds)} onEventMove={moveEvent} tareas={tareasVista} onTareaClick={(t) => navTareas(`/tareas/${t.id}`)} />}
           </div>
         </motion.div>
 

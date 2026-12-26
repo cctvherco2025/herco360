@@ -26,6 +26,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from '@/components/ui/dialog';
+import useTono from '@/lib/useTono';
 
 const TYPE_ICONS = { Tag, PackageX, Footprints, ShieldCheck, FileText };
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -47,9 +48,10 @@ function fileSize(bytes) {
 function TypeBadge({ typeId }) {
   const meta = reportTypeMeta(typeId);
   const Icon = TYPE_ICONS[meta.icon] || FileText;
+  const tono = useTono();
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
-      style={{ backgroundColor: `${meta.color}1f`, color: meta.color }}>
+      style={{ backgroundColor: `${meta.color}1f`, color: tono(meta.color) }}>
       <Icon className="h-3.5 w-3.5" /> {meta.label}
     </span>
   );

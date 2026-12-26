@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import api from '@/lib/api';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { canAccessVacaciones } from '@/lib/constants';
+import { canAccessVacaciones, colorTexto } from '@/lib/constants';
 import { fullDateEs, capitalize, ymd, MESES } from '@/lib/time';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { startOfWeek, addDays } from '@/components/CalendarViews';
 import { confirmar } from '@/components/ConfirmDialog';
+import useTono from '@/lib/useTono';
 
 const TYPES = ['Vacaciones', 'Permiso', 'Incapacidad'];
 const TYPE_COLOR = { Vacaciones: '#ec9032', Permiso: '#77868d', Incapacidad: '#dc2626' };
@@ -40,7 +41,8 @@ const diasDe = (r) => Math.round((fecha(r.end_date) - fecha(r.start_date)) / 864
 const rangoCorto = (r) => (r.start_date === r.end_date ? fechaCorta(r.start_date) : `${fechaCorta(r.start_date)} – ${fechaCorta(r.end_date)}`);
 
 function TipoChip({ type }) {
-  return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap" style={{ color: TYPE_COLOR[type], background: `${TYPE_COLOR[type]}22` }}>{type}</span>;
+  const tono = useTono();
+  return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap" style={{ color: tono(TYPE_COLOR[type]), background: `${TYPE_COLOR[type]}22` }}>{type}</span>;
 }
 
 // Desde / Hasta / cuántos días, en una franja
@@ -104,7 +106,7 @@ function DetalleRevisada({ r }) {
         <div><span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Motivo</span><p className="text-sm mt-0.5 break-words">{r.reason}</p></div>
       )}
       <div className="rounded-xl border p-3.5 space-y-1.5">
-        <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ color: st.color, background: st.bg }}>
+        <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ color: colorTexto(st.color, document.documentElement.classList.contains('dark')), background: st.bg }}>
           {aprobada ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}{aprobada ? 'Autorizada' : 'Rechazada'}
         </span>
         <p className="text-sm"><span className="text-muted-foreground">{aprobada ? 'Autorizó' : 'Rechazó'}:</span> <span className="font-medium">{r.reviewed_by_name || '—'}</span></p>
@@ -189,7 +191,8 @@ function MesVacaciones({ anchor, requests, compacto, diaSel, onDia, onBarra }) {
 
 function StatusBadge({ status }) {
   const s = STATUS[status] || STATUS.pending;
-  return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: s.color, background: s.bg }}>{s.label}</span>;
+  const tono = useTono();
+  return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: tono(s.color), background: s.bg }}>{s.label}</span>;
 }
 
 // Sin permiso de Vacaciones (override por usuario) se redirige al inicio.

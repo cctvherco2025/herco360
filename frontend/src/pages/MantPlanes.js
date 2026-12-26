@@ -110,7 +110,7 @@ export default function MantPlanes() {
       {/* Planificaciones ya no tiene línea propia en el menú: se llega desde Equipos */}
       {(acc?.equipos || acc?.porhacer) && (
         <button type="button" onClick={() => navigate(acc.equipos ? '/activos' : '/mantenimiento')} data-testid="planes-volver"
-          className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          className="mb-3 inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Activos
         </button>
       )}

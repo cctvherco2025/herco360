@@ -338,7 +338,7 @@ export default function ActivosCategorias() {
 
   return (
     <div className="max-w-[1000px] mx-auto pt-2">
-      <button type="button" onClick={() => navigate('/activos')} className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <button type="button" onClick={() => navigate('/activos')} className="mb-3 inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Activos
       </button>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
