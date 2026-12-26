@@ -77,7 +77,10 @@ export default function Header({ onMenuClick }) {
         {/* Sin 3 rayitas en el teléfono: el menú se abre con «Más» de la barra de abajo */}
 
         {/* Teléfono: logo de HERCO y lupa (la barra de búsqueda solo va en computadora) */}
-        <Logo size="sm" className="lg:hidden shrink-0 ml-1" />
+        <button type="button" onClick={() => { navigate('/'); window.scrollTo(0, 0); }} aria-label="Ir a Inicio" data-testid="header-logo"
+          className="lg:hidden -my-1 ml-1 grid min-h-[44px] shrink-0 place-items-center rounded-xl transition-opacity active:opacity-70">
+          <Logo plano />
+        </button>
         <span className="flex-1 lg:hidden" />
         <button type="button" onClick={() => setBuscarPantalla(true)} aria-label="Buscar" data-testid="header-lupa"
           className="lg:hidden p-2.5 rounded-xl hover:bg-muted text-muted-foreground transition-colors">
@@ -195,7 +198,7 @@ export default function Header({ onMenuClick }) {
         {/* Avatar menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button data-testid="topbar-avatar-menu" className="flex items-center gap-2 rounded-xl hover:bg-muted py-1 pl-1 pr-2 transition-colors">
+            <button data-testid="topbar-avatar-menu" aria-label="Tu cuenta" className="flex items-center gap-2 rounded-xl hover:bg-muted py-1 pl-1 pr-2 transition-colors">
               <span className="relative shrink-0">
                 {navidad && <Gorrito />}
                 <Avatar className="h-8 w-8 border"><AvatarImage src={user?.avatar_url} /><AvatarFallback>{user?.name?.[0]}</AvatarFallback></Avatar>

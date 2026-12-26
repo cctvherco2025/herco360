@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { canAccessVacaciones } from '@/lib/constants';
-import { fullDateEs, capitalize, ymd, MESES, MESES_CORTO, DIAS, fmtHora } from '@/lib/time';
+import { fullDateEs, capitalize, ymd, MESES, MESES_CORTO, DIAS, fmtHora, horaSugerida } from '@/lib/time';
 import ActivityModal from '@/components/ActivityModal';
 import { confirmar } from '@/components/ConfirmDialog';
 import { opcionesAlcance } from '@/lib/alcance';
@@ -161,8 +161,8 @@ export default function Agenda() {
     });
   };
   useEffect(() => {
-    if (params.get('new') === '1') { setEditing(null); setModalOpen(true); setParams({}); }
-  }, [params, setParams]);
+    if (params.get('new') === '1') { openNew(ymd(new Date())); setParams({}, { replace: true }); }
+  }, [params, setParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const otro = team.find((m) => visible[m.id]); // calendario de otra persona en pantalla (el tuyo se oculta)
   const filtered = otro ? (teamEvents[otro.id] || []) : activities;
@@ -173,8 +173,9 @@ export default function Agenda() {
   const openEvent = (ev) => { if (ev.mant) { setMantSel(ev.datos); return; } setEditing(ev); setModalOpen(true); };
   const openNew = (dateStr, time) => {
     setEditing(null);
-    setPendingDate(typeof dateStr === 'string' ? dateStr : ymd(anchor));
-    setPendingTime(time || '09:00');
+    const ds = typeof dateStr === 'string' ? dateStr : ymd(anchor);
+    setPendingDate(ds);
+    setPendingTime(time || horaSugerida(ds));
     setModalOpen(true);
   };
 

@@ -6,6 +6,7 @@ import Header from '@/components/Header';
 import PushPrompt from '@/components/PushPrompt';
 import BarraAbajo from '@/components/BarraAbajo';
 import MenuPantalla from '@/components/MenuPantalla';
+import useAtrasCierra from '@/lib/useAtrasCierra';
 import { AnimatePresence } from 'framer-motion';
 import { RecorridoProvider } from '@/components/Tour';
 
@@ -13,6 +14,7 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   // «Más» de la barra de abajo: pantalla de menú completa (como Facebook)
   const [menuPantalla, setMenuPantalla] = useState(false);
+  useAtrasCierra(menuPantalla, () => setMenuPantalla(false)); // «atrás» solo cierra el menú
   const location = useLocation();
   const tipoNav = useNavigationType();
 

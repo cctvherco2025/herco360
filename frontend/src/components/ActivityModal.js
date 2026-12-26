@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import SelectorHora from '@/components/SelectorHora';
 import { toast } from 'sonner';
 import {
-  Check, Trash2, AlertTriangle, Pencil, X, ChevronDown, DoorOpen, CalendarDays, Clock, Repeat, Users, Bell, StickyNote, Building2, UserRound, MapPin,
+  Check, Plus, Trash2, AlertTriangle, Pencil, X, ChevronDown, DoorOpen, CalendarDays, Clock, Repeat, Users, Bell, StickyNote, Building2, UserRound, MapPin,
 } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { ACTIVITY_COLORS, DEFAULT_ACTIVITY_COLOR, puede } from '@/lib/constants';
 import { ymd, fmtHora } from '@/lib/time';
+import useAtrasCierra from '@/lib/useAtrasCierra';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -167,6 +168,7 @@ function DetalleActividad({ activity }) {
 
 export default function ActivityModal({ open, onOpenChange, activity, defaultDate, defaultTime, onSaved }) {
   const { user } = useAuth();
+  useAtrasCierra(open, () => onOpenChange(false)); // «atrás» cierra la ventana, no cambia de pantalla
   // la Sala de Juntas es de Ventas Retail
   const conSala = puede(user, 'sala'); // apartar la Sala de Juntas: con su módulo encendido
   const [form, setForm] = useState(empty(defaultDate, defaultTime));
@@ -442,6 +444,7 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
     const dia = `${DIA_C[a.getDay()]} ${a.getDate()} ${MES_C[a.getMonth()]}`;
     return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} · ${fmtHora(form.start_time)} – ${fmtHora(form.end_time)}`;
   })();
+  const colorPropio = !ACTIVITY_COLORS.some((c) => c.value.toLowerCase() === (form.color || '').toLowerCase());
   const verMas = masOpciones || !!repeticionChoca;
   const nRec = (form.reminder_offsets || []).length;
   const resumenMas = [
@@ -489,12 +492,12 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
 
             <div className="space-y-1.5">
               <Label className={ETIQUETA}>Color</Label>
-              <div className="flex flex-wrap items-center gap-2.5" data-testid="activity-form-color-select">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-[7px]" data-testid="activity-form-color-select">
                 {ACTIVITY_COLORS.map((c) => {
                   const active = (form.color || '').toLowerCase() === c.value.toLowerCase();
                   return (
                     <button key={c.value} type="button" title={c.name} onClick={() => set('color', c.value)}
-                      aria-label={c.name}
+                      aria-label={c.name} aria-pressed={active}
                       className={`h-8 w-8 rounded-full transition-transform hover:scale-110 grid place-items-center ${active ? 'ring-2 ring-offset-2 ring-offset-background scale-110' : ''}`}
                       style={{ background: c.value, boxShadow: active ? `0 0 0 2px ${c.value}` : 'none' }}>
                       {active && <Check className="h-4 w-4 text-white" />}
@@ -502,9 +505,11 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
                   );
                 })}
                 {/* Custom color */}
-                <label className="relative h-8 w-8 rounded-full cursor-pointer border-2 border-dashed border-border grid place-items-center overflow-hidden hover:border-foreground/40" title="Color personalizado">
-                  <span className="text-[10px] font-bold text-muted-foreground">+</span>
-                  <input type="color" value={form.color} onChange={(e) => set('color', e.target.value)}
+                <label className="relative h-8 w-8 rounded-full cursor-pointer grid place-items-center overflow-hidden" title="Color personalizado"
+                  style={colorPropio ? { background: form.color, boxShadow: `0 0 0 2px hsl(var(--background)), 0 0 0 4px ${form.color}` } : undefined}>
+                  {colorPropio ? <Check className="h-4 w-4 text-white" />
+                    : <span className="grid h-full w-full place-items-center rounded-full border-2 border-dashed border-muted-foreground/50 text-muted-foreground"><Plus className="h-4 w-4" /></span>}
+                  <input type="color" aria-label="Elegir otro color" value={form.color} onChange={(e) => set('color', e.target.value)}
                     className="absolute inset-0 opacity-0 cursor-pointer" data-testid="activity-form-color-custom" />
                 </label>
               </div>
@@ -529,7 +534,7 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
               {!readOnly && (
                 <label className="flex cursor-pointer select-none items-center justify-between gap-3" data-testid="activity-form-allday">
                   <span className={ETIQUETA}>Todo el día <span className="font-normal text-muted-foreground">(8:00 a. m. a 6:00 p. m.)</span></span>
-                  <Switch checked={todoElDia} onCheckedChange={(v) => marcarTodoElDia(!!v)} />
+                  <Switch aria-label="Todo el día" checked={todoElDia} onCheckedChange={(v) => marcarTodoElDia(!!v)} />
                 </label>
               )}
               <div>
@@ -567,7 +572,7 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
               <span className="flex items-center gap-3 text-[15px] font-medium text-foreground">
                 <DoorOpen className="h-[18px] w-[18px] text-foreground/80" />Reservar Sala de Juntas
               </span>
-              <Switch checked={form.uses_meeting_room} onCheckedChange={(v) => set('uses_meeting_room', v)} data-testid="activity-form-room-switch" />
+              <Switch aria-label="Reservar Sala de Juntas" checked={form.uses_meeting_room} onCheckedChange={(v) => set('uses_meeting_room', v)} data-testid="activity-form-room-switch" />
             </div>}
 
             {roomBlocked && (
@@ -576,7 +581,7 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
                 <p className="text-xs text-[#dc2626]">
                   {isMondaySelected
                     ? `${MONDAY_MSG}. Elige otro día o desactiva la reserva de sala.`
-                    : `${MONDAY_MSG} y alguna repetición cae en lunes. Cambiá la repetición o desactiva la reserva de sala.`}
+                    : `${MONDAY_MSG} y alguna repetición cae en lunes. Cambia la repetición o desactiva la reserva de sala.`}
                 </p>
               </div>
             )}
@@ -615,7 +620,7 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
                         (con su fin; tocarla la vuelve a abrir) o un conflicto en rojo. */}
                     {repeticionChoca ? (
                       <p ref={(el) => { camposRef.current.repeticion = el; }} className="text-xs text-[#dc2626]" data-testid="activity-form-recurrence-error">
-                        La actividad dura {duracionDias + 1} días y se repetiría antes de terminar. Cambiá la repetición.
+                        La actividad dura {duracionDias + 1} días y se repetiría antes de terminar. Cambia la repetición.
                       </p>
                     ) : repKey === 'custom' && reglaCustom && (
                       <button type="button" onClick={() => setRecOpen(true)} title="Cambiar la repetición"
@@ -640,7 +645,8 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
                             on
                               ? (form.reminder_offsets || []).filter((x) => x !== c.value)
                               : [...(form.reminder_offsets || []), c.value].sort((a, b) => b - a))}
-                          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          aria-pressed={on}
+                          className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                             on ? 'bg-[#1e395e] text-white border-transparent' : 'bg-card text-muted-foreground hover:bg-muted'
                           }`}>
                           {on && <Check className="h-3 w-3" />}

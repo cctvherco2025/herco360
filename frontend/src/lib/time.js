@@ -112,3 +112,11 @@ export function fmtRangoHoras(a, b) {
 }
 
 export { MESES, DIAS, DIAS_CORTO, MESES_CORTO };
+
+// Hora con la que abre «Nueva actividad»: 9:00, y si el día es hoy y ya pasó,
+// la siguiente hora en punto (hasta las 23:00).
+export const horaSugerida = (ds) => {
+  const a = new Date();
+  if (ds !== ymd(a) || a.getHours() < 9) return '09:00';
+  return `${String(Math.min(a.getHours() + 1, 23)).padStart(2, '0')}:00`;
+};

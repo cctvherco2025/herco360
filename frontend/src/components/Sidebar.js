@@ -3,7 +3,7 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Home, CalendarDays, Building2, Users, Settings, Plus, X, LogOut, Moon, Sun, Boxes, FileText,
-  Palmtree, Network, Video, ClipboardCheck, ClipboardList, ChevronDown, Percent, Ticket, ListChecks, ShieldCheck, Route as RouteIcon, Tags, Package, Wrench, Map as MapIcon,
+  Palmtree, Network, Video, ClipboardCheck, ClipboardList, ChevronDown, Percent, Ticket, ListChecks, ShieldCheck, Route as RouteIcon, Tags, Package, Wrench, Map as MapIcon, BarChart3,
 } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -264,7 +264,7 @@ export function useMenuItems() {
     base['/'], base['/agenda'], tareas, base['/vacaciones'],
     ...formularios, activos,
     puede(user, 'planogramas') ? { to: '/planogramas', label: 'Planogramas', icon: MapIcon, testid: 'sidebar-nav-planogramas' } : null,
-    canAccessReports(user) ? { to: '/reportes', label: 'Reportes', icon: FileText, testid: 'sidebar-nav-reportes' } : null,
+    canAccessReports(user) ? { to: '/reportes', label: 'Reportes', icon: BarChart3, testid: 'sidebar-nav-reportes' } : null,
     canAccessCams(user) ? { to: '/reportes-cams', label: 'Reportes CAMS', icon: Video, testid: 'sidebar-nav-reportes-cams' } : null,
     base['/sala-de-juntas'], base['/usuarios'],
     // quien edita la estructura entra a Jerarquía y permisos; los demás, solo al organigrama

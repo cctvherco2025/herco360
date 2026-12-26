@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Plus, Moon, Sun, LogOut } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
-import { esSuperAdmin } from '@/lib/constants';
+import { esSuperAdmin, puede } from '@/lib/constants';
 import { useMenuItems } from '@/components/Sidebar';
 import { Gorrito, Nieve, useNavidad } from '@/components/Navidad';
 import Estrellas from '@/components/Estrellas';
@@ -35,9 +35,9 @@ export default function MenuPantalla({ onCerrar }) {
   const navigate = useNavigate();
   const navidad = useNavidad();
   const items = useMenuItems();
-  const ir = (to) => { onCerrar(); navigate(to); };
+  const ir = (to) => { onCerrar(); navigate(to, { replace: true }); }; // ocupa el paso que agregó el menú (useAtrasCierra)
 
-  // atrás del teléfono / Escape cierran el menú
+  // Escape cierra el menú (el «atrás» del teléfono, en AppLayout)
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape') onCerrar(); };
     window.addEventListener('keydown', k);
@@ -50,7 +50,7 @@ export default function MenuPantalla({ onCerrar }) {
   return (
     <motion.div role="dialog" aria-label="Menú" data-testid="menu-pantalla"
       initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.18 }}
-      className="lg:hidden fixed inset-x-0 top-0 z-[41] overflow-y-auto bg-background"
+      className="lg:hidden fixed inset-x-0 top-0 z-[41] overflow-y-auto overscroll-contain bg-background"
       style={{ bottom: 'var(--barra-abajo, 0px)' }}>
       {/* franja azul con cielo estrellado (como la barra de arriba y el login) */}
       <div className="relative isolate overflow-hidden bg-[radial-gradient(120%_140%_at_70%_0%,#2a4f7f_0%,#1e395e_45%,#142a47_100%)] pb-10 pt-[calc(env(safe-area-inset-top,0px)+16px)]">
@@ -74,10 +74,10 @@ export default function MenuPantalla({ onCerrar }) {
             </div>
           </div>
 
-          <button type="button" onClick={() => ir('/agenda?new=1')} data-testid="menu-pantalla-nueva"
+          {puede(user, 'agenda') && <button type="button" onClick={() => ir('/agenda?new=1')} data-testid="menu-pantalla-nueva"
             className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white text-sm font-semibold text-[#1e395e] shadow-card active:scale-[0.98]">
             <Plus className="h-4 w-4" /> Nueva actividad
-          </button>
+          </button>}
         </div>
       </div>
 

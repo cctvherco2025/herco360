@@ -33,7 +33,7 @@ export default function BarraAbajo({ onMas, onIr, menuAbierto = false }) {
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
       <div className="relative grid h-16" style={{ gridTemplateColumns: `repeat(${items.length + 1}, minmax(0, 1fr))` }}>
         {items.map(({ to, label, icon: Icono, fin }) => (
-          <NavLink key={to} to={to} end={fin} onClick={onIr} className={({ isActive }) => clase(isActive && !menuAbierto)} data-testid={`barra-abajo-${label.toLowerCase()}`}>
+          <NavLink key={to} to={to} end={fin} replace={menuAbierto || undefined} onClick={onIr} className={({ isActive }) => clase(isActive && !menuAbierto)} data-testid={`barra-abajo-${label.toLowerCase()}`}>
             {({ isActive }) => (<>{icono(Icono, isActive && !menuAbierto)}<span className="truncate">{label}</span></>)}
           </NavLink>
         ))}

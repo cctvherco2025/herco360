@@ -234,7 +234,7 @@ export default function ParticipantPicker({ users, groups = [], value, onChange,
             onChange={(e) => { setQuery(e.target.value); if (!open) cambiarAbierto(true); }}
             onFocus={() => cambiarAbierto(true)}
             onKeyDown={onKeyDown}
-            placeholder={value.length ? 'Agregar más...' : 'Buscar grupo, persona, puesto o departamento...'}
+            placeholder={value.length ? 'Agregar más...' : 'Buscar persona, grupo o puesto...'}
             // 16 px en celular: con menos, el iPhone hace zoom al enfocar
             className="w-full bg-transparent outline-none text-base sm:text-sm py-1 pr-6 placeholder:text-muted-foreground"
             role="combobox" aria-expanded={open} aria-autocomplete="list"

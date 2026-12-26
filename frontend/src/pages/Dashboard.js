@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { CalendarDays, Plus, ChevronLeft, ChevronRight, Percent, ListChecks, Check, ClipboardList, Palmtree, PenLine, ChevronDown, Wrench } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import { greetingEs, capitalize, ymd, fmtHora, DIAS, MESES } from '@/lib/time';
+import { greetingEs, capitalize, ymd, fmtHora, horaSugerida, DIAS, MESES } from '@/lib/time';
 import { catStyle, puedeVerTickets, puede, canAccessVacaciones, puedeVerTareas } from '@/lib/constants';
 import ActivityModal from '@/components/ActivityModal';
 import FichaActividad, { claveNotas } from '@/components/FichaActividad';
@@ -712,7 +712,7 @@ export default function Dashboard() {
   // tocar una actividad abre su ficha con las notas; desde ahí se edita
   const openEvent = (ev, foco = false) => { if (ev.mant) { setMantSel(ev.datos); return; } setFicha({ ev, foco }); };
   const editar = (ev) => { setFicha(null); setEditing(ev); setModalOpen(true); };
-  const openNew = (ds, t) => { setEditing(null); setPendingDate(typeof ds === 'string' ? ds : ymd(dia)); setPendingTime(t || '09:00'); setModalOpen(true); };
+  const openNew = (ds, t) => { setEditing(null); const f = typeof ds === 'string' ? ds : ymd(dia); setPendingDate(f); setPendingTime(t || horaSugerida(f)); setModalOpen(true); };
 
   // la actividad de ahora o la próxima de hoy, para la tarjetita del saludo
   const ahoraD = new Date(); const hoyDs = ymd(ahoraD); const ya = hhmm(ahoraD);
