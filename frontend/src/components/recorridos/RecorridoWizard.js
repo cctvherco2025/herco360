@@ -9,7 +9,8 @@ import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { RECORRIDO_SUCURSALES, RECORRIDO_CATEGORIAS, RECORRIDO_TIPOS, tipoLabel, fmtFechaRecorrido } from '@/lib/recorridosSchema';
 import { generateRecorridoPdf } from '@/lib/recorridosPdf';
-import { compressImage } from '@/lib/flosPhoto';
+import { useUnaVez } from '@/lib/useUnaVez';
+import { useFotosBorrador, contarFotos } from '@/lib/useFotosBorrador';
 import { canFillRecorridos } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -221,7 +222,9 @@ export default function RecorridoWizard({ onSubmitted }) {
   const [step, setStep] = useState('datos'); // datos | hallazgos | resumen | guardado
   const [sucursal, setSucursal] = useState('');
   const [hallazgos, setHallazgos] = useState([]);
-  const [photos, setPhotos] = useState({}); // key -> [{ localId, blob, dataUrl, name }]
+  const { photos, agregar, quitar: removePhoto, quitarTodas, limpiar: limpiarFotos, recuperar, envioId } = useFotosBorrador('recorridos-fotos');
+  const nFotos = contarFotos(photos);
+  const unaVez = useUnaVez();
   const [sinNovedades, setSinNovedades] = useState(false);
   const [editing, setEditing] = useState(null); // copia del hallazgo en edición
   const [submitting, setSubmitting] = useState(false);
@@ -234,31 +237,35 @@ export default function RecorridoWizard({ onSubmitted }) {
   const canFill = canFillRecorridos(user);
   const tipos = useTiposRecorrido();
 
-  // ── Borrador: solo texto (las fotos no se guardan en el dispositivo). ──
+  // ── Borrador: textos en localStorage y fotos en IndexedDB (useFotosBorrador).
+  // También el hallazgo que se está llenando: la foto se toma antes de guardarlo. ──
   useEffect(() => {
     const d = loadDraft();
-    if (d && (d.sucursal || (d.hallazgos || []).length)) {
+    if (d && (d.sucursal || (d.hallazgos || []).length || d.editing)) {
       setSucursal(d.sucursal || '');
       setHallazgos(d.hallazgos || []);
       setSinNovedades(!!d.sinNovedades);
+      setEditing(d.editing || null);
       setHasDraft(true);
     }
-  }, []);
+    const claves = new Set([...(d?.hallazgos || []), d?.editing].filter(Boolean).map((h) => h.key));
+    recuperar((id) => claves.has(id));
+  }, [recuperar]);
 
   useEffect(() => {
     if (step === 'datos' || step === 'guardado') return undefined;
     const t = setTimeout(() => {
-      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ sucursal, hallazgos, sinNovedades })); }
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ sucursal, hallazgos, sinNovedades, editing })); }
       catch (e) { /* localStorage lleno: se pierde el borrador, no rompe la app */ }
     }, 400);
     return () => clearTimeout(t);
-  }, [step, sucursal, hallazgos, sinNovedades]);
+  }, [step, sucursal, hallazgos, sinNovedades, editing]);
 
   const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} };
 
   const resetForm = () => {
     clearDraft();
-    setSucursal(''); setHallazgos([]); setPhotos({}); setSinNovedades(false); setEditing(null); setHasDraft(false);
+    setSucursal(''); setHallazgos([]); limpiarFotos(); setSinNovedades(false); setEditing(null); setHasDraft(false);
   };
 
   const resetAll = async () => {
@@ -282,20 +289,18 @@ export default function RecorridoWizard({ onSubmitted }) {
     setUploading(key);
     try {
       for (const file of toProcess) {
-        const { blob, dataUrl } = await compressImage(file);
-        setPhotos((p) => ({ ...p, [key]: [...(p[key] || []), { localId: `${Date.now()}-${Math.random()}`, blob, dataUrl, name: file.name }] }));
+        await agregar(key, file);
       }
     } catch (e) { toast.error('No se pudo procesar una de las fotos'); }
     finally { setUploading(null); }
   };
-  const removePhoto = (key, localId) => setPhotos((p) => ({ ...p, [key]: (p[key] || []).filter((ph) => ph.localId !== localId) }));
 
   // ── Hallazgos ──
   const isNew = editing && !hallazgos.some((h) => h.key === editing.key);
   const startNew = () => { setSinNovedades(false); setEditing(emptyHallazgo()); };
   const startEdit = (h) => setEditing({ ...h });
   const cancelEdit = () => {
-    if (isNew) setPhotos((p) => { const n = { ...p }; delete n[editing.key]; return n; });
+    if (isNew) quitarTodas(editing.key, photos[editing.key]);
     setEditing(null);
   };
   const saveHallazgo = () => {
@@ -311,7 +316,7 @@ export default function RecorridoWizard({ onSubmitted }) {
       textoConfirmar: 'Quitar',
     }))) return;
     setHallazgos((hs) => hs.filter((x) => x.key !== h.key));
-    setPhotos((p) => { const n2 = { ...p }; delete n2[h.key]; return n2; });
+    quitarTodas(h.key, photos[h.key]);
     if (editing?.key === h.key) setEditing(null);
   };
 
@@ -330,11 +335,12 @@ export default function RecorridoWizard({ onSubmitted }) {
   };
   const marcarSinNovedades = () => { setSinNovedades(true); setStep('resumen'); };
 
-  const submit = async () => {
+  const submit = () => unaVez(async () => {
     setSubmitting(true);
     try {
       const fd = new FormData();
       fd.append('data', JSON.stringify({
+        envio_id: envioId(),
         sucursal,
         hallazgos: hallazgos.map((h) => ({
           key: h.key, categoria: h.categoria, tipo: h.tipo.trim(), producto: h.producto.trim(),
@@ -345,7 +351,7 @@ export default function RecorridoWizard({ onSubmitted }) {
       hallazgos.forEach((h) => (photos[h.key] || []).forEach((p) => {
         fd.append('photos', p.blob, p.name || `${h.key}.jpg`); fd.append('photo_owner', h.key);
       }));
-      const { data } = await api.post('/recorridos/registros', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const { data } = await api.post('/recorridos/registros', fd, { bloquea: true, headers: { 'Content-Type': 'multipart/form-data' } });
       toast.success('Recorrido guardado correctamente');
       setSaved(data);
       resetForm();
@@ -354,7 +360,7 @@ export default function RecorridoWizard({ onSubmitted }) {
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'No se pudo guardar el recorrido');
     } finally { setSubmitting(false); }
-  };
+  });
 
   if (!canFill) {
     return (
@@ -404,7 +410,7 @@ export default function RecorridoWizard({ onSubmitted }) {
           <p className="text-sm text-muted-foreground mt-1 mb-5">Registra las irregularidades que encuentres en el piso de venta.</p>
           {hasDraft && (
             <div className="flex items-center gap-2 rounded-xl bg-[rgba(0,165,223,0.1)] text-[#1e395e] dark:text-[#3cbef6] text-xs px-3 py-2 mb-4">
-              <Info className="h-3.5 w-3.5 shrink-0" /> Tienes un recorrido en curso guardado en este dispositivo (sin las fotos).
+              <Info className="h-3.5 w-3.5 shrink-0" /> Tienes un recorrido en curso guardado en este dispositivo{nFotos > 0 && ` con ${nFotos} foto${nFotos === 1 ? '' : 's'}`}.
             </div>
           )}
           <div className="space-y-1.5">

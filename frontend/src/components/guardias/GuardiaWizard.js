@@ -10,7 +10,8 @@ import { useAuth } from '@/context/AuthContext';
 import {
   GUARDIAS_SUCURSALES, guardiaTone, GUARDIA_TONE_COLOR, ESTADO_LABEL, computeGuardiaSummary, fmtFechaHora,
 } from '@/lib/guardiasSchema';
-import { compressImage } from '@/lib/flosPhoto';
+import { useUnaVez } from '@/lib/useUnaVez';
+import { useFotosBorrador, contarFotos } from '@/lib/useFotosBorrador';
 import { generateGuardiaPdf } from '@/lib/guardiasPdf';
 import { canFillGuardias } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
@@ -80,7 +81,9 @@ export default function GuardiaWizard({ onSubmitted }) {
   const [descripciones, setDescripciones] = useState({});
   const [observaciones, setObservaciones] = useState('');
   const [acciones, setAcciones] = useState('');
-  const [photos, setPhotos] = useState({});
+  const { photos, agregar, quitar: removePhoto, limpiar: limpiarFotos, recuperar, envioId } = useFotosBorrador('guardias-fotos');
+  const nFotos = contarFotos(photos);
+  const unaVez = useUnaVez();
   const [cursor, setCursor] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(null);
@@ -106,10 +109,9 @@ export default function GuardiaWizard({ onSubmitted }) {
     return () => clearInterval(t);
   }, [phase]);
 
-  // ── Borrador: solo campos livianos (las fotos no se guardan). ──
+  // ── Borrador: textos en localStorage y fotos en IndexedDB (useFotosBorrador). ──
   useEffect(() => {
-    const d = loadDraft();
-    if (d && Object.keys(d.answers || {}).length) {
+    const restaurar = (d) => {
       setMeta({ ...emptyMeta(), ...(d.meta || {}) });
       setAnswers(d.answers || {});
       setDescripciones(d.descripciones || {});
@@ -117,8 +119,12 @@ export default function GuardiaWizard({ onSubmitted }) {
       setAcciones(d.acciones || '');
       setCursor(d.cursor || 0);
       setHasDraft(true);
-    }
-  }, []);
+    };
+    const d = loadDraft();
+    const conRespuestas = !!d && Object.keys(d.answers || {}).length > 0;
+    if (conRespuestas) restaurar(d);
+    recuperar(() => !!d).then((n) => { if (n && !conRespuestas) restaurar(d); });
+  }, [recuperar]);
 
   useEffect(() => {
     if (phase !== 'walk') return undefined;
@@ -149,13 +155,11 @@ export default function GuardiaWizard({ onSubmitted }) {
     setUploading(id);
     try {
       for (const file of toProcess) {
-        const { blob, dataUrl } = await compressImage(file);
-        setPhotos((p) => ({ ...p, [id]: [...(p[id] || []), { localId: `${Date.now()}-${Math.random()}`, blob, dataUrl, name: file.name }] }));
+        await agregar(id, file);
       }
     } catch (e) { toast.error('No se pudo procesar una de las fotos'); }
     finally { setUploading(null); }
   };
-  const removePhoto = (id, localId) => setPhotos((p) => ({ ...p, [id]: (p[id] || []).filter((ph) => ph.localId !== localId) }));
 
   const beginWalk = () => {
     if (!meta.sucursal) { toast.error('Selecciona la sucursal'); return; }
@@ -166,7 +170,7 @@ export default function GuardiaWizard({ onSubmitted }) {
   const resetForm = () => {
     clearDraft();
     setMeta(emptyMeta()); setAnswers({}); setDescripciones({}); setObservaciones(''); setAcciones('');
-    setPhotos({}); setCursor(0); setHasDraft(false);
+    limpiarFotos(); setCursor(0); setHasDraft(false);
   };
 
   const resetAll = async () => {
@@ -179,7 +183,7 @@ export default function GuardiaWizard({ onSubmitted }) {
     avisar('Evaluación reiniciada');
   };
 
-  const submit = async () => {
+  const submit = () => unaVez(async () => {
     const faltante = criterios.findIndex((c) => !answers[c.id]);
     if (faltante >= 0) {
       const n = criterios.filter((c) => !answers[c.id]).length;
@@ -195,13 +199,14 @@ export default function GuardiaWizard({ onSubmitted }) {
       }));
       const fd = new FormData();
       fd.append('data', JSON.stringify({
+        envio_id: envioId(),
         sucursal: meta.sucursal, guardia: meta.guardia.trim(), entries,
         observaciones: observaciones.trim(), acciones: acciones.trim(),
       }));
       Object.entries(photos).forEach(([id, list]) => {
         list.forEach((p) => { fd.append('photos', p.blob, p.name || `${id}.jpg`); fd.append('photo_owner', id); });
       });
-      const { data } = await api.post('/guardias/evaluaciones', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const { data } = await api.post('/guardias/evaluaciones', fd, { bloquea: true, headers: { 'Content-Type': 'multipart/form-data' } });
       toast.success('Evaluación guardada correctamente');
       setSaved(data);
       resetForm();
@@ -210,7 +215,7 @@ export default function GuardiaWizard({ onSubmitted }) {
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'No se pudo guardar la evaluación');
     } finally { setSubmitting(false); }
-  };
+  });
 
   const next = () => (cursor < STEPS - 1 ? goto(cursor + 1) : submit());
 
@@ -253,7 +258,7 @@ export default function GuardiaWizard({ onSubmitted }) {
 
         {hasDraft && (
           <div className="flex items-center gap-2 rounded-xl bg-[rgba(0,165,223,0.1)] text-[#1e395e] dark:text-[#3cbef6] text-xs px-3 py-2 mb-4">
-            <Info className="h-3.5 w-3.5 shrink-0" /> Tienes una evaluación en curso guardada en este dispositivo.
+            <Info className="h-3.5 w-3.5 shrink-0" /> Tienes una evaluación en curso guardada en este dispositivo{nFotos > 0 && ` con ${nFotos} foto${nFotos === 1 ? '' : 's'}`}.
           </div>
         )}
 

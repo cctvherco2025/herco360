@@ -27,6 +27,7 @@ from fastapi.responses import Response
 from core import db, serialize_doc, new_id, now_iso, require_rutina_access, can_fill_rutina, require_rutina_schema_editor
 from models import RutinaSchemaUpdate
 from notifications import log_activity
+import envios
 import storage
 
 router = APIRouter(prefix='/rutina', tags=['rutina'])
@@ -251,7 +252,11 @@ async def create_evaluacion(
         payload = json.loads(data)
     except Exception:
         raise HTTPException(status_code=400, detail='Datos de la evaluación inválidos')
+    return await envios.una_vez('rutina', payload, user, db.rutina_evaluaciones,
+                                lambda: _guardar_evaluacion(payload, photos, photo_owner, user))
 
+
+async def _guardar_evaluacion(payload, photos, photo_owner, user):
     sucursal = (payload.get('sucursal') or '').strip()
     if sucursal not in RUTINA_SUCURSALES:
         raise HTTPException(status_code=400, detail='Sucursal inválida')
@@ -293,6 +298,7 @@ async def create_evaluacion(
     eval_id = new_id()
     entries_by_id = {e['id']: e for e in clean_entries}
 
+    subir = []
     for f, owner in zip(photos, photo_owner):
         content = await f.read()
         if not content:
@@ -304,13 +310,15 @@ async def create_evaluacion(
         photo_id = new_id()
         ext = 'png' if 'png' in ctype else ('webp' if 'webp' in ctype else 'jpg')
         path = f'{storage.APP_NAME}/rutina/{eval_id}/{photo_id}.{ext}'
-        try:
-            await storage.put_object(path, content, ctype)
-        except Exception as e:
-            logger.error(f'photo upload failed: {e}')
-            raise HTTPException(status_code=502, detail='No se pudo subir una de las fotos')
+        subir.append((path, content, ctype))
         if owner in entries_by_id:
             entries_by_id[owner]['photos'].append({'id': photo_id, 'path': path, 'content_type': ctype})
+
+    try:
+        await storage.put_varios(subir)
+    except Exception as e:
+        logger.error(f'photo upload failed: {e}')
+        raise HTTPException(status_code=502, detail='No se pudo subir una de las fotos')
 
     pct = round(total_score / total_max * 100) if total_max else 0
     doc = {

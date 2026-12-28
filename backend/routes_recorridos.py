@@ -33,6 +33,7 @@ from pydantic import BaseModel
 from core import (db, serialize_doc, new_id, now_iso, now_local,
                   require_recorridos_access, require_recorridos_fill, require_recorridos_admin)
 from notifications import log_activity
+import envios
 import storage
 
 router = APIRouter(prefix='/recorridos', tags=['recorridos'])
@@ -201,6 +202,11 @@ async def create_recorrido(
         payload = json.loads(data)
     except Exception:
         raise HTTPException(status_code=400, detail='Datos del recorrido inválidos')
+    return await envios.una_vez('recorrido', payload, user, db.recorridos_preventivos,
+                                lambda: _guardar_recorrido(payload, photos, photo_owner, user))
+
+
+async def _guardar_recorrido(payload, photos, photo_owner, user):
     sucursal = _txt(payload.get('sucursal'))
     if sucursal not in SUCURSALES:
         raise HTTPException(status_code=400, detail='Selecciona la sucursal')

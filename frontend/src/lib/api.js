@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { seguirPeticion, terminarPeticion } from '@/lib/progreso';
 
 const BASE = process.env.REACT_APP_BACKEND_URL;
 export const API = `${BASE}/api`;
@@ -18,13 +19,15 @@ api.interceptors.request.use((config) => {
   const token = localStorage.getItem('herco_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   if ((config.method || 'get') === 'get') { config._contada = true; enCurso += 1; avisar(); }
+  seguirPeticion(config); // barra con el porcentaje de lo que sube o baja
   return config;
 });
 
 api.interceptors.response.use(
-  (res) => { terminar(res.config); return res; },
+  (res) => { terminar(res.config); terminarPeticion(res.config); return res; },
   (err) => {
     terminar(err.config);
+    terminarPeticion(err.config);
     if (err.response && err.response.status === 401) {
       localStorage.removeItem('herco_token');
       if (!window.location.pathname.startsWith('/login') && !window.location.pathname.startsWith('/register')) {

@@ -3,6 +3,7 @@
 // Se arma siempre desde la evaluación guardada (GET /guardias/evaluaciones/:id)
 // y descarga sus fotos autenticado.
 import { jsPDF } from 'jspdf';
+import { enPdf } from '@/lib/progreso';
 import api from '@/lib/api';
 import { addImageContain } from '@/lib/pdfImage';
 import { guardiaTone, ESTADO_LABEL, fmtFechaHora } from '@/lib/guardiasSchema';
@@ -92,7 +93,8 @@ function drawPhotos(doc, dataUrls, x, y, w) {
   });
 }
 
-export async function generateGuardiaPdf(evalDoc) {
+export const generateGuardiaPdf = (d) => enPdf(() => armarGuardiaPdf(d));
+async function armarGuardiaPdf(evalDoc) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const [logo, photoMap] = await Promise.all([loadImageDataUrl('/icon-192.png'), fetchPhotos(evalDoc)]);
   const pics = (list) => (list || []).map((p) => photoMap[p.id]).filter(Boolean);

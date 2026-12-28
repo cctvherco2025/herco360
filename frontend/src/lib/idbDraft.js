@@ -37,3 +37,15 @@ export async function idbSet(key, value) {
 export async function idbDel(key) {
   try { await run('readwrite', (s) => s.delete(key)); } catch (e) { /* nada que borrar */ }
 }
+
+// ── Una entrada por foto (`<grupo>/<localId>`): guardar una foto nueva no
+// obliga a volver a escribir todas las demás. A diferencia de las de arriba,
+// estas sí avisan si fallan, para poder decirle a la persona que no quedó.
+const rango = (grupo) => IDBKeyRange.bound(`${grupo}/`, `${grupo}/\uffff`);
+export async function fotoGuardar(grupo, foto) {
+  await run('readwrite', (s) => s.put(foto, `${grupo}/${foto.localId}`));
+  // La copia guardada vive en el disco del teléfono, no en la memoria.
+  return run('readonly', (s) => s.get(`${grupo}/${foto.localId}`));
+}
+export const fotosLeer = (grupo) => run('readonly', (s) => s.getAll(rango(grupo)));
+export const fotosBorrar = (grupo, localId) => run('readwrite', (s) => s.delete(localId ? `${grupo}/${localId}` : rango(grupo)));

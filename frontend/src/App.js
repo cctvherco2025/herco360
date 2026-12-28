@@ -2,6 +2,7 @@ import React, { Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
 import { ConfirmProvider } from '@/components/ConfirmDialog';
+import ProgresoArchivos from '@/components/ProgresoArchivos';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -131,6 +132,7 @@ function App() {
           </Routes>
           <Toaster position="top-right" richColors closeButton />
           <ConfirmProvider />
+          <ProgresoArchivos />
         </BrowserRouter>
       </AuthProvider>
      </ThemeProvider>

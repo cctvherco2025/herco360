@@ -3,6 +3,7 @@
 // El detalle va como tabla, una fila por etiqueta con sus fotos al lado, igual
 // que la hoja "Detalle" del Excel. Misma identidad visual que los otros PDF.
 import { jsPDF } from 'jspdf';
+import { enPdf } from '@/lib/progreso';
 import api from '@/lib/api';
 import { addImageContain } from '@/lib/pdfImage';
 import { fmtHora } from '@/lib/time';
@@ -68,7 +69,8 @@ const fmtAt = (d) => {
  * auditorias: documentos completos (con etiquetas).
  * conResumen: agrega la tabla resumida al inicio (informes).
  */
-export async function generateEtiquetasPdf({ auditorias, cfg = DEFAULT_ETQ_CONFIG, titulo, subtitulo, filename, conResumen = false }) {
+export const generateEtiquetasPdf = (o) => enPdf(() => armarEtiquetasPdf(o));
+async function armarEtiquetasPdf({ auditorias, cfg = DEFAULT_ETQ_CONFIG, titulo, subtitulo, filename, conResumen = false }) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const [logo, photoMap] = await Promise.all([loadImageDataUrl('/icon-192.png'), fetchPhotos(auditorias)]);
   const toneHex = (pct) => ETQ_TONE_COLOR[etqTone(pct, cfg)] || '#9aa1ad';

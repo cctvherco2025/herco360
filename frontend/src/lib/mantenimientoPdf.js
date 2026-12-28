@@ -5,6 +5,7 @@
 // - generateReporteMantPdf: reporte del periodo (cumplimiento por
 //   planificación, responsable y sucursal) y, si se pide, las fallas con foto.
 import { jsPDF } from 'jspdf';
+import { enPdf } from '@/lib/progreso';
 import api from '@/lib/api';
 import { addImageContain } from '@/lib/pdfImage';
 
@@ -176,7 +177,8 @@ const pctTxt = (v) => (v == null ? '—' : `${v}%`);
 const pctColor = (v) => { const n = parseFloat(v); return Number.isNaN(n) ? null : n >= 90 ? GREEN : n >= 70 ? ORANGE : RED; };
 
 // ── PDF de un mantenimiento ─────────────────────────────────────
-export async function generateMantTareaPdf(t, personas = {}) {
+export const generateMantTareaPdf = (...a) => enPdf(() => armarMantTareaPdf(...a));
+async function armarMantTareaPdf(t, personas = {}) {
   const items = t.checklist.items || [];
   const ids = [
     ...(t.respuestas || []).flatMap((r) => (r.fotos || []).map((p) => p.id)),

@@ -5,6 +5,7 @@ import {
   Search, Eye, Store, Calendar, User as UserIcon, ClipboardList, Download, Loader2, Trash2,
   ChevronDown, ChevronsUpDown, ChevronsDownUp,
 } from 'lucide-react';
+import { enPdf } from '@/lib/progreso';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { ymd, fullDateEs, capitalize, parseApiDate, MESES } from '@/lib/time';
@@ -60,7 +61,8 @@ function buildRowsFromAudit(audit, photoMap) {
   return { rows, generalPhotos, summary: summaryFromAudit(audit) };
 }
 
-async function exportAuditPdf(auditId, cachedAudit) {
+const exportAuditPdf = (...a) => enPdf(() => armarAuditPdf(...a));
+async function armarAuditPdf(auditId, cachedAudit) {
   const audit = cachedAudit || (await api.get(`/formulario/auditorias/${auditId}`)).data;
   const photoMap = await fetchAuditPhotosAsDataUrls(audit.id, audit);
   const { rows, generalPhotos, summary } = buildRowsFromAudit(audit, photoMap);

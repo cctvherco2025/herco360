@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Eye, Calendar, User as UserIcon, ClipboardList, Download, Loader2, Info, Trash2, Store, Tag, Paperclip, Pencil } from 'lucide-react';
+import { enPdf } from '@/lib/progreso';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { generateCustomFormPdf } from '@/lib/customFormPdf';
@@ -73,7 +74,8 @@ async function fetchRespPhotosAsDataUrls(formId, respId, respDoc) {
   return map;
 }
 
-async function exportResponsePdf(formId, formTitulo, hasScoring, respId, cached) {
+const exportResponsePdf = (...a) => enPdf(() => armarResponsePdf(...a));
+async function armarResponsePdf(formId, formTitulo, hasScoring, respId, cached) {
   const respDoc = cached || (await api.get(`/formularios-custom/${formId}/respuestas/${respId}`)).data;
   const photoMap = await fetchRespPhotosAsDataUrls(formId, respId, respDoc);
   const rows = (respDoc.entries || []).map((e) => ({

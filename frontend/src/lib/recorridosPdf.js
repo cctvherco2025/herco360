@@ -3,6 +3,7 @@
 // (con hallazgos), descarga sus fotos autenticado y pone cada foto junto a su
 // hallazgo. Misma identidad visual que guardiasPdf.js / rutinaPdf.js.
 import { jsPDF } from 'jspdf';
+import { enPdf } from '@/lib/progreso';
 import api from '@/lib/api';
 import { addImageContain } from '@/lib/pdfImage';
 import { fmtHora } from '@/lib/time';
@@ -88,7 +89,8 @@ const fmtAt = (iso) => {
  * titulo / subtitulo: encabezado ("Informe semanal", "del 13/10 al 19/10/2026 · H1").
  * conResumen: agrega la portada con totales por departamento (informes).
  */
-export async function generateRecorridosPdf({ recorridos, titulo, subtitulo, filename, conResumen = false }) {
+export const generateRecorridosPdf = (o) => enPdf(() => armarRecorridosPdf(o));
+async function armarRecorridosPdf({ recorridos, titulo, subtitulo, filename, conResumen = false }) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const [logo, photoMap] = await Promise.all([loadImageDataUrl('/icon-192.png'), fetchPhotos(recorridos)]);
   const pics = (list) => (list || []).map((p) => photoMap[p.id]).filter(Boolean);

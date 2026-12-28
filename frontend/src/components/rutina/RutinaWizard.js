@@ -11,7 +11,8 @@ import { ymd } from '@/lib/time';
 import {
   RUTINA_SUCURSALES, rutinaTone, RUTINA_TONE_COLOR, computeRutinaSummary, flattenRutinaSchema,
 } from '@/lib/rutinaSchema';
-import { compressImage } from '@/lib/flosPhoto';
+import { useUnaVez } from '@/lib/useUnaVez';
+import { useFotosBorrador, contarFotos, comoDataUrl } from '@/lib/useFotosBorrador';
 import { generateRutinaPdf } from '@/lib/rutinaPdf';
 import { canFillRutina } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
@@ -48,7 +49,9 @@ export default function RutinaWizard({ onSubmitted }) {
   const [answers, setAnswers] = useState({}); // id -> option index
   const [notes, setNotes] = useState({});
   const [touched, setTouched] = useState(new Set());
-  const [photos, setPhotos] = useState({});
+  const { photos, agregar, quitar: removePhoto, limpiar: limpiarFotos, recuperar, envioId } = useFotosBorrador('rutina-fotos');
+  const nFotos = contarFotos(photos);
+  const unaVez = useUnaVez();
   const [cursor, setCursor] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(null);
@@ -66,17 +69,20 @@ export default function RutinaWizard({ onSubmitted }) {
       .catch(() => setSchemaError(true));
   }, []);
 
+  // ── Borrador: textos en localStorage y fotos en IndexedDB (useFotosBorrador). ──
   useEffect(() => {
-    const d = loadDraft();
-    if (d && (d.touched || []).length) {
+    const restaurar = (d) => {
       setMeta({ ...emptyMeta(), ...(d.meta || {}) });
       setAnswers(d.answers || {});
       setNotes(d.notes || {});
       setTouched(new Set(d.touched || []));
       setCursor(d.cursor || 0);
       setHasDraft(true);
-    }
-  }, []);
+    };
+    const d = loadDraft();
+    if (d && (d.touched || []).length) restaurar(d);
+    recuperar(() => !!d).then((n) => { if (n && !(d.touched || []).length) restaurar(d); });
+  }, [recuperar]);
 
   useEffect(() => {
     if (phase === 'intro') return;
@@ -108,13 +114,11 @@ export default function RutinaWizard({ onSubmitted }) {
     setUploading(id);
     try {
       for (const file of toProcess) {
-        const { blob, dataUrl } = await compressImage(file);
-        setPhotos((p) => ({ ...p, [id]: [...(p[id] || []), { localId: `${Date.now()}-${Math.random()}`, blob, dataUrl, name: file.name }] }));
+        await agregar(id, file);
       }
     } catch (e) { toast.error('No se pudo procesar una de las fotos'); }
     finally { setUploading(null); }
   };
-  const removePhoto = (id, localId) => setPhotos((p) => ({ ...p, [id]: (p[id] || []).filter((ph) => ph.localId !== localId) }));
 
   const goto = (i) => setCursor(Math.max(0, Math.min(STEPS - 1, i)));
   const next = () => (cursor < STEPS - 1 ? goto(cursor + 1) : submit());
@@ -134,7 +138,7 @@ export default function RutinaWizard({ onSubmitted }) {
     }))) return;
     clearDraft();
     setMeta(emptyMeta()); setAnswers({}); setNotes({}); setTouched(new Set());
-    setPhotos({}); setCursor(0); setPhase('intro'); setHasDraft(false);
+    limpiarFotos(); setCursor(0); setPhase('intro'); setHasDraft(false);
     avisar('Evaluación reiniciada');
   };
 
@@ -150,16 +154,20 @@ export default function RutinaWizard({ onSubmitted }) {
   const exportPdf = async () => {
     if (!sent) return;
     try {
+      // este PDF necesita las fotos como texto, no como enlace (usa hasta 5 por pregunta)
+      const rows = await Promise.all(sent.rows.map(async (r) => ({
+        ...r, photos: await Promise.all(r.photos.slice(0, 5).map(async (p) => ({ ...p, dataUrl: await comoDataUrl(p.blob) }))),
+      })));
       await generateRutinaPdf({
         meta: { sucursal: sent.meta.sucursal, gerente: user?.name, mesLabel: monthLabel(sent.meta.mes), fecha: sent.meta.fecha },
-        rows: sent.rows, summary: sent.summary,
+        rows, summary: sent.summary,
       });
     } catch (e) { toast.error('No se pudo generar el PDF'); }
   };
 
   const nuevaEvaluacion = () => { setSent(null); setPhase('intro'); };
 
-  const submit = async () => {
+  const submit = () => unaVez(async () => {
     if (summary.touchedCount === 0) { toast.error('Responde al menos una pregunta antes de enviar'); return; }
     const faltan = STEPS - summary.touchedCount;
     if (!(await confirmar({
@@ -180,21 +188,21 @@ export default function RutinaWizard({ onSubmitted }) {
         };
       });
       const fd = new FormData();
-      fd.append('data', JSON.stringify({ sucursal: meta.sucursal, mes: meta.mes, fecha: meta.fecha, entries }));
+      fd.append('data', JSON.stringify({ envio_id: envioId(), sucursal: meta.sucursal, mes: meta.mes, fecha: meta.fecha, entries }));
       Object.entries(photos).forEach(([id, list]) => {
         list.forEach((p) => { fd.append('photos', p.blob, p.name || `${id}.jpg`); fd.append('photo_owner', id); });
       });
-      await api.post('/rutina/evaluaciones', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      await api.post('/rutina/evaluaciones', fd, { bloquea: true, headers: { 'Content-Type': 'multipart/form-data' } });
       toast.success('Rutina Operativa enviada correctamente');
       setSent({ summary, rows: buildRows(), meta });
       clearDraft();
       setMeta(emptyMeta()); setAnswers({}); setNotes({}); setTouched(new Set());
-      setPhotos({}); setCursor(0); setPhase('resumen'); setHasDraft(false);
+      limpiarFotos(); setCursor(0); setPhase('resumen'); setHasDraft(false);
       onSubmitted?.();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'No se pudo enviar la evaluación');
     } finally { setSubmitting(false); }
-  };
+  });
 
   if (!canFill) {
     return (
@@ -230,7 +238,7 @@ export default function RutinaWizard({ onSubmitted }) {
 
         {hasDraft && (
           <div className="flex items-center gap-2 rounded-xl bg-[rgba(0,165,223,0.1)] text-[#1e395e] dark:text-[#3cbef6] text-xs px-3 py-2 mb-4">
-            <Info className="h-3.5 w-3.5 shrink-0" /> Tienes una evaluación en curso guardada en este dispositivo.
+            <Info className="h-3.5 w-3.5 shrink-0" /> Tienes una evaluación en curso guardada en este dispositivo{nFotos > 0 && ` con ${nFotos} foto${nFotos === 1 ? '' : 's'}`}.
           </div>
         )}
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Search, Eye, Store, Calendar, User as UserIcon, ClipboardList, Download, Loader2, Trash2 } from 'lucide-react';
+import { enPdf } from '@/lib/progreso';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { RUTINA_SUCURSALES, rutinaTone, RUTINA_TONE_COLOR, summaryFromEvaluacion } from '@/lib/rutinaSchema';
@@ -79,7 +80,8 @@ function buildRowsFromEval(evalDoc, photoMap) {
   return { rows, summary: summaryFromEvaluacion(evalDoc) };
 }
 
-async function exportEvalPdf(evalId, cached) {
+const exportEvalPdf = (...a) => enPdf(() => armarEvalPdf(...a));
+async function armarEvalPdf(evalId, cached) {
   const evalDoc = cached || (await api.get(`/rutina/evaluaciones/${evalId}`)).data;
   const photoMap = await fetchEvalPhotosAsDataUrls(evalDoc.id, evalDoc);
   const { rows, summary } = buildRowsFromEval(evalDoc, photoMap);

@@ -68,7 +68,7 @@ function ArchivoGuardado({ url, archivo, onQuitar }) {
   useEffect(() => {
     if (!esFoto) return undefined;
     let vivo = true; let obj;
-    api.get(url, { responseType: 'blob' }).then((r) => { if (vivo) { obj = URL.createObjectURL(r.data); setSrc(obj); } }).catch(() => { if (vivo) setSrc('error'); });
+    api.get(url, { responseType: 'blob', silencio: true }).then((r) => { if (vivo) { obj = URL.createObjectURL(r.data); setSrc(obj); } }).catch(() => { if (vivo) setSrc('error'); });
     return () => { vivo = false; if (obj) URL.revokeObjectURL(obj); };
   }, [url, esFoto]);
   const abrir = async () => {

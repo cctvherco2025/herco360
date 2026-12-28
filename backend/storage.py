@@ -153,6 +153,17 @@ async def put_object(path: str, data: bytes, content_type: str) -> dict:
     return await asyncio.to_thread(_put_sync, path, data, content_type)
 
 
+async def put_varios(archivos, a_la_vez: int = 6):
+    """Sube varios [(path, data, content_type)] de a `a_la_vez`: con 60+ fotos,
+    una por una tardaba más de medio minuto."""
+    turno = asyncio.Semaphore(a_la_vez)
+
+    async def uno(a):
+        async with turno:
+            await put_object(*a)
+    await asyncio.gather(*(uno(a) for a in archivos))
+
+
 async def get_object(path: str):
     return await asyncio.to_thread(_get_sync, path)
 

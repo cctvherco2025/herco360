@@ -30,6 +30,7 @@ from fastapi.responses import Response
 from core import db, serialize_doc, new_id, now_iso, require_formulario_access, require_flos_schema_editor
 from models import FlosSchemaUpdate
 from notifications import log_activity
+import envios
 import storage
 
 router = APIRouter(prefix='/formulario', tags=['formulario'])
@@ -172,7 +173,11 @@ async def create_audit(
         payload = json.loads(data)
     except Exception:
         raise HTTPException(status_code=400, detail='Datos de la auditoría inválidos')
+    return await envios.una_vez('flos', payload, user, db.flos_audits,
+                                lambda: _guardar_auditoria(payload, photos, photo_owner, user))
 
+
+async def _guardar_auditoria(payload, photos, photo_owner, user):
     sucursal = (payload.get('sucursal') or '').strip()
     if sucursal not in FLOS_SUCURSALES:
         raise HTTPException(status_code=400, detail='Sucursal inválida')
@@ -215,7 +220,7 @@ async def create_audit(
     audit_id = new_id()
     entries_by_id = {e['id']: e for e in clean_entries}
     general_photos = []
-
+    subir = []
     for f, owner in zip(photos, photo_owner):
         content = await f.read()
         if not content:
@@ -227,16 +232,18 @@ async def create_audit(
         photo_id = new_id()
         ext = 'png' if 'png' in ctype else ('webp' if 'webp' in ctype else 'jpg')
         path = f'{storage.APP_NAME}/formulario/{audit_id}/{photo_id}.{ext}'
-        try:
-            await storage.put_object(path, content, ctype)
-        except Exception as e:
-            logger.error(f'photo upload failed: {e}')
-            raise HTTPException(status_code=502, detail='No se pudo subir una de las fotos')
+        subir.append((path, content, ctype))
         photo_meta = {'id': photo_id, 'path': path, 'content_type': ctype}
         if owner == '__general__':
             general_photos.append(photo_meta)
         elif owner in entries_by_id:
             entries_by_id[owner]['photos'].append(photo_meta)
+
+    try:
+        await storage.put_varios(subir)
+    except Exception as e:
+        logger.error(f'photo upload failed: {e}')
+        raise HTTPException(status_code=502, detail='No se pudo subir una de las fotos')
 
     pct = round(total_score / total_max * 100) if total_max else 0
     doc = {

@@ -6,6 +6,7 @@ import {
   Sparkles, LayoutGrid, PackageSearch, AlignStartVertical, FileDown, Send,
   TrendingUp, TrendingDown, AlertTriangle, ClipboardList, RotateCcw, Plus,
 } from 'lucide-react';
+import { enPdf } from '@/lib/progreso';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { ymd } from '@/lib/time';
@@ -13,7 +14,8 @@ import {
   FLOS_SUCURSALES, FLOS_REF_CAPTION, FLOS_REF_PHOTO,
   flosTone, FLOS_TONE_COLOR, computeFlosSummary, flattenFlosSchema,
 } from '@/lib/flosSchema';
-import { compressImage } from '@/lib/flosPhoto';
+import { useUnaVez } from '@/lib/useUnaVez';
+import { useFotosBorrador, contarFotos } from '@/lib/useFotosBorrador';
 import { generateFlosPdf } from '@/lib/flosPdf';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,7 +49,9 @@ export default function AuditWizard({ onSubmitted }) {
   const [scores, setScores] = useState({});
   const [comments, setComments] = useState({});
   const [touched, setTouched] = useState(new Set());
-  const [photos, setPhotos] = useState({}); // id -> [{ localId, dataUrl, blob, name }]
+  const { photos, agregar, quitar: removePhoto, limpiar: limpiarFotos, recuperar, envioId } = useFotosBorrador('flos-fotos');
+  const nFotos = contarFotos(photos);
+  const unaVez = useUnaVez();
   const [generalComment, setGeneralComment] = useState('');
   const [cursor, setCursor] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -67,10 +71,9 @@ export default function AuditWizard({ onSubmitted }) {
       .catch(() => setSchemaError(true));
   }, []);
 
-  // ── Draft: solo campos livianos (los archivos de foto no se guardan). ──
+  // ── Borrador: textos en localStorage y fotos en IndexedDB (useFotosBorrador). ──
   useEffect(() => {
-    const d = loadDraft();
-    if (d && (d.touched || []).length) {
+    const restaurar = (d) => {
       setMeta({ ...emptyMeta(user), ...(d.meta || {}) });
       setScores(d.scores || {});
       setComments(d.comments || {});
@@ -78,7 +81,11 @@ export default function AuditWizard({ onSubmitted }) {
       setGeneralComment(d.generalComment || '');
       setCursor(d.cursor || 0);
       setHasDraft(true);
-    }
+    };
+    const d = loadDraft();
+    if (d && (d.touched || []).length) restaurar(d);
+    // fotos sin ningún criterio calificado todavía: también es una auditoría en curso
+    recuperar(() => !!d).then((n) => { if (n && !(d.touched || []).length) restaurar(d); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -121,20 +128,13 @@ export default function AuditWizard({ onSubmitted }) {
     setUploading(id);
     try {
       for (const file of toProcess) {
-        const { blob, dataUrl } = await compressImage(file);
-        setPhotos((p) => ({
-          ...p,
-          [id]: [...(p[id] || []), { localId: `${Date.now()}-${Math.random()}`, blob, dataUrl, name: file.name }],
-        }));
+        await agregar(id, file);
       }
     } catch (e) {
       toast.error('No se pudo procesar una de las fotos');
     } finally {
       setUploading(null);
     }
-  };
-  const removePhoto = (id, localId) => {
-    setPhotos((p) => ({ ...p, [id]: (p[id] || []).filter((ph) => ph.localId !== localId) }));
   };
 
   const goto = (i) => setCursor(Math.max(0, Math.min(STEPS - 1, i)));
@@ -155,7 +155,7 @@ export default function AuditWizard({ onSubmitted }) {
     }))) return;
     clearDraft();
     setMeta(emptyMeta(user)); setScores({}); setComments({}); setTouched(new Set());
-    setPhotos({}); setGeneralComment(''); setCursor(0); setPhase('intro'); setHasDraft(false);
+    limpiarFotos(); setGeneralComment(''); setCursor(0); setPhase('intro'); setHasDraft(false);
     avisar('Auditoría reiniciada');
   };
 
@@ -171,13 +171,13 @@ export default function AuditWizard({ onSubmitted }) {
   const exportPdf = async () => {
     if (!sent) return;
     try {
-      await generateFlosPdf({
+      await enPdf(() => generateFlosPdf({
         meta: { sucursal: sent.meta.sucursal, linea: sent.meta.linea, auditor: user?.name, fecha: sent.meta.fecha },
         rows: sent.rows,
         generalComment: sent.generalComment,
         generalPhotos: sent.generalPhotos,
         summary: sent.summary,
-      });
+      }));
     } catch (e) {
       toast.error('No se pudo generar el PDF');
     }
@@ -185,7 +185,7 @@ export default function AuditWizard({ onSubmitted }) {
 
   const nuevaAuditoria = () => { setSent(null); setPhase('intro'); };
 
-  const submit = async () => {
+  const submit = () => unaVez(async () => {
     if (summary.touchedCount === 0) { toast.error('Califica al menos un criterio antes de enviar'); return; }
     const faltan = flat.length - summary.touchedCount;
     if (!(await confirmar({
@@ -203,13 +203,14 @@ export default function AuditWizard({ onSubmitted }) {
       }));
       const fd = new FormData();
       fd.append('data', JSON.stringify({
+        envio_id: envioId(),
         sucursal: meta.sucursal, linea: meta.linea.trim(), fecha: meta.fecha,
         entries, general_comment: generalComment.trim(),
       }));
       Object.entries(photos).forEach(([id, list]) => {
         list.forEach((p) => { fd.append('photos', p.blob, p.name || `${id}.jpg`); fd.append('photo_owner', id); });
       });
-      await api.post('/formulario/auditorias', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      await api.post('/formulario/auditorias', fd, { bloquea: true, headers: { 'Content-Type': 'multipart/form-data' } });
       toast.success('Auditoría enviada correctamente');
       setSent({
         summary, rows: buildRows(), meta,
@@ -217,14 +218,14 @@ export default function AuditWizard({ onSubmitted }) {
       });
       clearDraft();
       setMeta(emptyMeta(user)); setScores({}); setComments({}); setTouched(new Set());
-      setPhotos({}); setGeneralComment(''); setCursor(0); setPhase('verdict'); setHasDraft(false);
+      limpiarFotos(); setGeneralComment(''); setCursor(0); setPhase('verdict'); setHasDraft(false);
       onSubmitted?.();
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'No se pudo enviar la auditoría');
     } finally {
       setSubmitting(false);
     }
-  };
+  });
 
   if (schemaError) {
     return (
@@ -240,7 +241,7 @@ export default function AuditWizard({ onSubmitted }) {
 
   if (phase === 'intro') {
     return (
-      <IntroForm meta={meta} setMeta={setMeta} onBegin={beginWalk} hasDraft={hasDraft}
+      <IntroForm meta={meta} setMeta={setMeta} onBegin={beginWalk} hasDraft={hasDraft} nFotos={nFotos}
         user={user} criteriaCount={flat.length} />
     );
   }
@@ -284,7 +285,7 @@ export default function AuditWizard({ onSubmitted }) {
 }
 
 /* ───────────────────────── Intro ───────────────────────── */
-function IntroForm({ meta, setMeta, onBegin, hasDraft, user, criteriaCount }) {
+function IntroForm({ meta, setMeta, onBegin, hasDraft, nFotos, user, criteriaCount }) {
   const set = (k) => (e) => setMeta((m) => ({ ...m, [k]: e.target.value }));
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}
@@ -301,7 +302,7 @@ function IntroForm({ meta, setMeta, onBegin, hasDraft, user, criteriaCount }) {
 
       {hasDraft && (
         <div className="flex items-center gap-2 rounded-xl bg-[rgba(0,165,223,0.1)] text-[#1e395e] dark:text-[#3cbef6] text-xs px-3 py-2 mb-4">
-          <Info className="h-3.5 w-3.5 shrink-0" /> Tienes una auditoría en curso guardada en este dispositivo.
+          <Info className="h-3.5 w-3.5 shrink-0" /> Tienes una auditoría en curso guardada en este dispositivo{nFotos > 0 && ` con ${nFotos} foto${nFotos === 1 ? '' : 's'}`}.
         </div>
       )}
 
