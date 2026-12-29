@@ -10,7 +10,6 @@ import {
 } from '@/lib/constants';
 import { useEstructura, nombreDepto, tonoDepto } from '@/lib/organizacion';
 import { ExcepcionesAcceso, confirmarQuitarAcceso } from '@/components/AccesoAdmin';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { confirmar } from '@/components/ConfirmDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import AvatarPersona from '@/components/AvatarPersona';
 import FotoPerfil from '@/components/FotoPerfil';
 import { GruposSection, GrupoDialog, GrupoPills, CrearGrupoButton } from '@/components/GruposUsuarios';
 
@@ -49,7 +49,7 @@ function UltimaConexion({ iso }) {
 }
 
 export default function Usuarios() {
-  const { user, refreshUser } = useAuth();
+  const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   // solo admins: ordenar el equipo por última conexión
   const [porConexion, setPorConexion] = useState(false);
@@ -224,7 +224,7 @@ export default function Usuarios() {
             <div className="grid sm:grid-cols-2 gap-3">
               {pending.map((u) => (
                 <div key={u.id} className="min-w-0 rounded-xl border p-4 flex items-center gap-3" data-testid="pending-user-card">
-                  <Avatar className="h-11 w-11 border"><AvatarImage src={u.avatar_url} /><AvatarFallback>{u.name?.[0]}</AvatarFallback></Avatar>
+                  <AvatarPersona persona={u} className="h-11 w-11 border" />
                   <div className="flex-1 min-w-0">
                     <p className="font-medium truncate">{u.name}</p>
                     <p className="text-xs text-muted-foreground truncate">{u.position}{u.area ? ` · ${u.area}` : ''} · {timeAgoEs(u.created_at)}</p>
@@ -293,7 +293,7 @@ export default function Usuarios() {
             : approvedFiltrados).slice(0, verUsuarios).map((u) => (
             <div key={u.id} className="min-w-0 rounded-xl border p-4 hover:shadow-card transition-shadow" data-testid="user-card">
               <div className="flex items-start gap-3">
-  <Avatar className="h-12 w-12 border shrink-0"><AvatarImage src={u.avatar_url} /><AvatarFallback>{u.name?.[0]}</AvatarFallback></Avatar>
+  <AvatarPersona persona={u} className="h-12 w-12 border shrink-0" />
   <div className="flex-1 min-w-0">
     <div className="flex items-center justify-between gap-2 flex-wrap">
       <p className="font-medium truncate">{u.name}</p>
@@ -352,11 +352,11 @@ export default function Usuarios() {
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 pb-4 space-y-4">
             {editing && (
               <div className="flex items-center gap-3 rounded-xl border bg-muted/30 p-3" data-testid="user-form-foto">
-                <Avatar className="h-14 w-14 border"><AvatarImage src={editing.avatar_url} /><AvatarFallback>{editing.name?.[0]}</AvatarFallback></Avatar>
+                <FotoPerfil persona={editing} propia={editing.id === user?.id} className="h-16 w-16"
+                  onCambio={(url) => { setEditing((e) => ({ ...e, avatar_url: url })); load(); }} />
                 <div className="min-w-0">
                   <p className="text-sm font-medium">Foto de perfil</p>
-                  <FotoPerfil className="mt-1.5" avatarUrl={editing.avatar_url} usuarioId={editing.id}
-                    onCambio={(url) => { setEditing((e) => ({ ...e, avatar_url: url })); load(); if (editing.id === user?.id) refreshUser(); }} />
+                  <p className="text-xs text-muted-foreground">Tócala para cambiarla o quitarla</p>
                 </div>
               </div>
             )}

@@ -4,6 +4,8 @@ import EsperaCarga from '@/components/EsperaCarga';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
 import PushPrompt from '@/components/PushPrompt';
+import VerPersona from '@/components/VerPersona';
+import EditarFoto from '@/components/EditarFoto';
 import BarraAbajo from '@/components/BarraAbajo';
 import MenuPantalla from '@/components/MenuPantalla';
 import useAtrasCierra from '@/lib/useAtrasCierra';
@@ -48,6 +50,8 @@ export default function AppLayout() {
       <AnimatePresence>{menuPantalla && <MenuPantalla onCerrar={() => setMenuPantalla(false)} />}</AnimatePresence>
       <BarraAbajo menuAbierto={menuPantalla} onMas={() => setMenuPantalla((v) => !v)} onIr={() => setMenuPantalla(false)} />
       <PushPrompt />
+      <VerPersona />
+      <EditarFoto />
     </div>
     </RecorridoProvider>
   );

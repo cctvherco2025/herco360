@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Search, X, CalendarDays, Clock } from 'lucide-react';
 import api from '@/lib/api';
+import { abrirPersona } from '@/lib/persona';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 // Búsqueda a pantalla completa del teléfono (se abre con la lupa del encabezado).
@@ -112,7 +113,7 @@ export default function BuscarPantalla({ onCerrar }) {
           <>
             <p className={titulo}>Personas</p>
             {res.users.map((u) => (
-              <button key={u.id} type="button" onClick={() => ir('/usuarios')} className={fila}>
+              <button key={u.id} type="button" onClick={(e) => { if (q.trim()) guardar(q.trim()); abrirPersona(u, { desde: e.currentTarget.firstElementChild }); onCerrar(); }} className={fila}>
                 <Avatar className="h-9 w-9 border"><AvatarImage src={u.avatar_url} /><AvatarFallback>{u.name?.[0]}</AvatarFallback></Avatar>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] text-foreground">{u.name}</span>

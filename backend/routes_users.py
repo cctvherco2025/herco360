@@ -79,6 +79,19 @@ async def list_users(status: str = None, user=Depends(get_current_user)):
     return serialize_doc(users)
 
 
+@router.get('/{user_id}/ficha')
+async def ficha(user_id: str, user=Depends(get_current_user)):
+    """Lo que se ve al tocar la foto de alguien: los mismos datos del directorio
+    (mismo departamento; los admins, de todos) y si se le puede invitar."""
+    campos = ('id', 'name', 'avatar_url', 'position', 'area', 'sucursal', 'departamento', 'email', 'phone')
+    p = user if user_id == user['id'] else await db.users.find_one(
+        {'$and': [{'id': user_id, 'status': 'approved'}, filtro_depto(user)]}, {'_id': 0, 'password_hash': 0})
+    if not p:
+        raise HTTPException(status_code=404, detail='Usuario no encontrado')
+    return {**{c: p.get(c) for c in campos},
+            'puede_invitar': p['id'] != user['id'] and acceso.tiene(user, 'agenda') and acceso.tiene(p, 'agenda')}
+
+
 @router.get('/pending-count')
 async def pending_count(user=Depends(get_current_user)):
     count = await db.users.count_documents({'status': 'pending', **filtro_depto(user)})

@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { capitalize, fmtHora, fmtRangoHoras, fullDateEs, ymd } from '@/lib/time';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import AvatarPersona from '@/components/AvatarPersona';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { confirmar } from '@/components/ConfirmDialog';
 
@@ -77,7 +77,7 @@ export default function FichaActividad({ ev, foco, pc, onClose, onEditar, onCamb
               {parts.length > 0 && (
                 <p className="flex items-center gap-2"><Users className="h-4 w-4 shrink-0" />
                   <span className="flex -space-x-1.5">{parts.slice(0, 5).map((p) => (
-                    <Avatar key={p.user_id} className="h-6 w-6 border-2 border-card" title={p.name}><AvatarImage src={p.avatar_url} /><AvatarFallback className="text-[10px]">{p.name?.[0]}</AvatarFallback></Avatar>
+                    <AvatarPersona key={p.user_id} persona={{ id: p.user_id, name: p.name, avatar_url: p.avatar_url }} className="h-8 w-8 border-2 border-card" fallbackClassName="text-[11px]" title={p.name} />
                   ))}</span>
                   <span>{parts.length} {parts.length === 1 ? 'participante' : 'participantes'}</span>
                 </p>
@@ -95,7 +95,7 @@ export default function FichaActividad({ ev, foco, pc, onClose, onEditar, onCamb
                   {notas.length === 0 && <p className="text-sm text-muted-foreground">Escribe lo que se habló, acuerdos o pendientes.</p>}
                   {notas.map((n) => (
                     <div key={n.id} className="flex gap-2.5" data-testid="ficha-nota">
-                      <Avatar className="h-7 w-7 shrink-0 border"><AvatarImage src={n.autor_avatar} /><AvatarFallback className="text-[10px]">{n.autor_nombre?.[0]}</AvatarFallback></Avatar>
+                      <AvatarPersona persona={{ id: n.autor_id, name: n.autor_nombre, avatar_url: n.autor_avatar }} className="h-7 w-7 shrink-0 border" fallbackClassName="text-[10px]" />
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                           <span className="font-semibold text-foreground">{n.autor_id === user?.id ? 'Tú' : n.autor_nombre}</span>

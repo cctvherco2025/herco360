@@ -8,6 +8,7 @@ import { greetingEs, capitalize, ymd, fmtHora, horaSugerida, DIAS, MESES } from 
 import { catStyle, puedeVerTickets, puede, canAccessVacaciones, puedeVerTareas } from '@/lib/constants';
 import ActivityModal from '@/components/ActivityModal';
 import FichaActividad, { claveNotas } from '@/components/FichaActividad';
+import { useActividadGuardada } from '@/lib/persona';
 import Tour, { useTour } from '@/components/Tour';
 import { DayView, startOfWeek, addDays, ocupaDia, esVariosDias, rangoCortoCal } from '@/components/CalendarViews';
 import { MantResumen, mantComoActividad, rutaMant } from '@/pages/Agenda';
@@ -678,6 +679,7 @@ export default function Dashboard() {
     if (puede(user, 'mis_formularios')) ps.push(api.get('/formularios-v2/mis').then(({ data }) => guarda('forms', setForms)(data)).catch(() => {}));
     if (!listo) primeras.current.push(...ps);
   }, [user, conAgenda]); // eslint-disable-line react-hooks/exhaustive-deps
+  useActividadGuardada(load); // la que se creó desde el perfil de alguien
   // se muestra cuando llegó todo, o a los 4 s como mucho (nunca se queda colgado)
   useEffect(() => {
     if (memoria.listo) return undefined;

@@ -17,7 +17,7 @@ import { Logo, AppWordmark } from '@/components/Logo';
 import { Arbolito, Gorrito, useNavidad } from '@/components/Navidad';
 import { NovedadPunto } from '@/components/Novedad';
 import { useVistos, NOVEDADES, abrirNovedad } from '@/lib/novedades';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import AvatarPersona from '@/components/AvatarPersona';
 
 const baseNavItems = [
   { to: '/', label: 'Inicio', icon: Home, testid: 'sidebar-nav-inicio', end: true },
@@ -327,10 +327,7 @@ function SidebarContent({ onNavigate }) {
         <div className="flex items-center gap-3 rounded-xl p-2">
           <span className="relative shrink-0">
             {navidad && <Gorrito className="left-1/2 -top-[23px] h-[32px] w-[43px] -translate-x-1/2" />}
-            <Avatar className="h-9 w-9 border">
-              <AvatarImage src={user?.avatar_url} alt={user?.name} />
-              <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
-            </Avatar>
+            <AvatarPersona persona={user} className="h-9 w-9 border" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-foreground">{user?.name}</p>

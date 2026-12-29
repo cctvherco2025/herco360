@@ -8,7 +8,7 @@ import { esSuperAdmin, puede } from '@/lib/constants';
 import { useMenuItems } from '@/components/Sidebar';
 import { Gorrito, Nieve, useNavidad } from '@/components/Navidad';
 import Estrellas from '@/components/Estrellas';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import AvatarPersona from '@/components/AvatarPersona';
 
 // Pantalla «Menú» del teléfono (como la de Facebook): se abre con «Más» de la barra
 // de abajo y ocupa toda la pantalla encima de la barra. Muestra la persona arriba y
@@ -63,10 +63,7 @@ export default function MenuPantalla({ onCerrar }) {
           <div className="flex items-center gap-3">
             <span className="relative shrink-0">
               {navidad && <Gorrito className="left-1/2 -top-[24px] h-[34px] w-[46px] -translate-x-1/2" />}
-              <Avatar className="h-12 w-12 ring-2 ring-white/70">
-                <AvatarImage src={user?.avatar_url} alt={user?.name} />
-                <AvatarFallback>{user?.name?.[0]}</AvatarFallback>
-              </Avatar>
+              <AvatarPersona persona={user} className="h-12 w-12 ring-2 ring-white/70" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[16px] font-semibold text-white">{user?.name}</p>

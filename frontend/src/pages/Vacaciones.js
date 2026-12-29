@@ -7,7 +7,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { canAccessVacaciones, colorTexto } from '@/lib/constants';
 import { fullDateEs, capitalize, ymd, MESES } from '@/lib/time';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import AvatarPersona from '@/components/AvatarPersona';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -62,7 +62,7 @@ function DetalleSolicitud({ r, onAprobar, onRechazar }) {
   return (
     <div className="space-y-4" data-testid="review-vacation-detail">
       <div className="flex items-center gap-3">
-        <Avatar className="h-12 w-12 border"><AvatarImage src={r.user_avatar} /><AvatarFallback>{r.user_name?.[0]}</AvatarFallback></Avatar>
+        <AvatarPersona persona={{ id: r.user_id, name: r.user_name, avatar_url: r.user_avatar }} className="h-12 w-12 border" />
         <div className="flex-1 min-w-0">
           <p className="font-heading text-lg font-semibold truncate">{r.user_name}</p>
           {r.position && <p className="text-sm text-muted-foreground truncate">{r.position}</p>}
@@ -94,7 +94,7 @@ function DetalleRevisada({ r }) {
   return (
     <div className="space-y-4" data-testid="historial-detalle">
       <div className="flex items-center gap-3">
-        <Avatar className="h-12 w-12 border"><AvatarImage src={r.user_avatar} /><AvatarFallback>{r.user_name?.[0]}</AvatarFallback></Avatar>
+        <AvatarPersona persona={{ id: r.user_id, name: r.user_name, avatar_url: r.user_avatar }} className="h-12 w-12 border" />
         <div className="flex-1 min-w-0">
           <p className="font-heading text-lg font-semibold truncate">{r.user_name}</p>
           {(r.position || r.area) && <p className="text-sm text-muted-foreground truncate">{[r.position, r.area].filter(Boolean).join(' · ')}</p>}
@@ -258,7 +258,7 @@ function Historial() {
               const n = diasDe(r);
               return (
                 <button type="button" key={r.id} onClick={() => setDetalle(r)} className="w-full text-left flex items-center gap-3 px-4 py-3 border-t first:border-t-0 hover:bg-muted/50 active:bg-muted transition-colors" data-testid="historial-item">
-                  <Avatar className="h-10 w-10 border shrink-0"><AvatarImage src={r.user_avatar} /><AvatarFallback>{r.user_name?.[0]}</AvatarFallback></Avatar>
+                  <AvatarPersona persona={{ id: r.user_id, name: r.user_name, avatar_url: r.user_avatar }} className="h-10 w-10 border shrink-0" />
                   <span className="flex-1 min-w-0">
                     <span className="block font-medium truncate">{r.user_name}</span>
                     <span className="block text-xs text-muted-foreground truncate">
@@ -475,7 +475,7 @@ function VacacionesPage() {
                 return (
                   <button key={r.id} onClick={() => abrir(r)} aria-pressed={activa} data-testid="review-vacation-card"
                     className={`w-full flex items-center gap-3 px-4 py-3 text-left border-t first:border-t-0 transition-colors ${activa ? 'bg-[rgba(0,165,223,0.10)]' : 'hover:bg-muted'}`}>
-                    <Avatar className="h-10 w-10 border shrink-0"><AvatarImage src={r.user_avatar} /><AvatarFallback>{r.user_name?.[0]}</AvatarFallback></Avatar>
+                    <AvatarPersona persona={{ id: r.user_id, name: r.user_name, avatar_url: r.user_avatar }} className="h-10 w-10 border shrink-0" />
                     <span className="flex-1 min-w-0">
                       <span className="block font-medium truncate">{r.user_name}</span>
                       <span className="block text-xs text-muted-foreground truncate">{r.type} · {rangoCorto(r)}</span>
@@ -589,7 +589,7 @@ function VacacionesPage() {
             </h3>
             {delDia.map((r) => (
               <div key={r.id} className="flex items-center gap-2.5 rounded-xl bg-muted px-3 py-2.5">
-                <Avatar className="h-8 w-8 border"><AvatarImage src={r.user_avatar} /><AvatarFallback>{r.user_name?.[0]}</AvatarFallback></Avatar>
+                <AvatarPersona persona={{ id: r.user_id, name: r.user_name, avatar_url: r.user_avatar }} className="h-8 w-8 border" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{r.user_name}</p>
                   <p className="truncate text-xs text-muted-foreground">{r.type} · {rangoCorto(r)}</p>
@@ -614,7 +614,7 @@ function VacacionesPage() {
             {dayModalDate && requestsForDay(dayModalDate).map((r) => (
               <div key={r.id} className="rounded-xl border p-3">
                 <div className="flex items-center gap-3 mb-2">
-                  <Avatar className="h-8 w-8 border"><AvatarImage src={r.user_avatar} /><AvatarFallback>{r.user_name?.[0]}</AvatarFallback></Avatar>
+                  <AvatarPersona persona={{ id: r.user_id, name: r.user_name, avatar_url: r.user_avatar }} className="h-8 w-8 border" />
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm truncate">{r.user_name}</p>
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: r.status === 'approved' ? (APPROVED_COLOR[r.type] || TYPE_COLOR[r.type]) : PENDING_COLOR, background: `${TYPE_COLOR[r.type]}22` }}>{r.type}</span>

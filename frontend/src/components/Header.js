@@ -2,8 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Bell, Moon, Sun, Menu, Check, ChevronDown, Settings, LogOut, CalendarDays, User as UserIcon, X, Camera } from 'lucide-react';
-import { toast } from 'sonner';
-import { subirFotoPerfil, tieneFoto } from '@/components/FotoPerfil';
+import { abrirEditarFoto, abrirPersona, tieneFoto } from '@/lib/persona';
 import api from '@/lib/api';
 import { Gorrito, Nieve, useNavidad } from '@/components/Navidad';
 import { useAuth } from '@/context/AuthContext';
@@ -19,16 +18,7 @@ import BuscarPantalla from '@/components/BuscarPantalla';
 
 export default function Header({ onMenuClick }) {
   const navidad = useNavidad();
-  const { user, logout, refreshUser } = useAuth();
-  const fotoInput = useRef(null);
-  const elegirFoto = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const t = toast.loading('Subiendo foto…');
-    try { await subirFotoPerfil(file); await refreshUser(); toast.success('Foto de perfil actualizada', { id: t }); }
-    catch (err) { toast.error(err.message, { id: t }); }
-  };
+  const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [notifs, setNotifs] = useState([]);
@@ -71,7 +61,6 @@ export default function Header({ onMenuClick }) {
 
   return (
     <header className="sticky top-0 z-30 px-4 sm:px-6 pt-4 pb-2 bg-background/60 backdrop-blur-xl">
-      <input ref={fotoInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" onChange={elegirFoto} data-testid="header-foto-input" />
       <div className="relative isolate glass rounded-[18px] border shadow-card px-3 sm:px-4 py-2.5 flex items-center gap-2">
         {navidad && <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[18px]"><Nieve copos={14} /></div>}
         {/* Sin 3 rayitas en el teléfono: el menú se abre con «Más» de la barra de abajo */}
@@ -129,7 +118,7 @@ export default function Header({ onMenuClick }) {
                 <div>
                   <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Usuarios</p>
                   {results.users.map((u) => (
-                    <button key={u.id} onClick={() => { setSearchOpen(false); navigate('/usuarios'); }}
+                    <button key={u.id} onClick={(e) => { abrirPersona(u, { desde: e.currentTarget.firstElementChild }); setSearchOpen(false); }}
                       className="w-full flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-muted text-left">
                       <Avatar className="h-6 w-6"><AvatarImage src={u.avatar_url} /><AvatarFallback>{u.name?.[0]}</AvatarFallback></Avatar>
                       <span className="text-sm truncate">{u.name}</span>
@@ -214,7 +203,7 @@ export default function Header({ onMenuClick }) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => navigate('/configuracion')}><UserIcon className="h-4 w-4 mr-2" /> Mi perfil</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setTimeout(() => fotoInput.current?.click(), 0)} data-testid="header-cambiar-foto">
+            <DropdownMenuItem onSelect={() => setTimeout(() => abrirEditarFoto({ persona: user, propia: true }), 0)} data-testid="header-cambiar-foto">
               <Camera className="h-4 w-4 mr-2" /> {tieneFoto(user?.avatar_url) ? 'Cambiar foto' : 'Poner foto'}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => navigate('/configuracion')}><Settings className="h-4 w-4 mr-2" /> Configuración</DropdownMenuItem>

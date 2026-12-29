@@ -18,6 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ParticipantPicker from '@/components/ParticipantPicker';
+import AvatarPersona from '@/components/AvatarPersona';
 import CalendarioFecha from '@/components/CalendarioFecha';
 import RecurrenceDialog from '@/components/RecurrenceDialog';
 import { confirmar } from '@/components/ConfirmDialog';
@@ -78,7 +79,6 @@ const ESTADO_PARTICIPANTE = {
   rejected: { label: 'Rechazó', cls: 'bg-[rgba(220,38,38,0.1)] text-[#dc2626]' },
   invited: { label: 'Pendiente', cls: 'bg-muted text-muted-foreground' },
 };
-const iniciales = (n) => (n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
 
 function Fila({ icon: Icon, children }) {
   return (
@@ -135,9 +135,7 @@ function DetalleActividad({ activity }) {
               const e = ESTADO_PARTICIPANTE[p.status] || ESTADO_PARTICIPANTE.invited;
               return (
                 <div key={p.user_id} className="flex items-center gap-2.5">
-                  {p.avatar_url
-                    ? <img src={p.avatar_url} alt="" className="h-7 w-7 rounded-full object-cover shrink-0" />
-                    : <span className="h-7 w-7 rounded-full bg-[rgba(0,165,223,0.12)] text-[#1e395e] dark:text-[#3cbef6] grid place-items-center text-[10px] font-semibold shrink-0">{iniciales(p.name)}</span>}
+                  <AvatarPersona persona={{ id: p.user_id, name: p.name, avatar_url: p.avatar_url }} className="h-9 w-9" />
                   <span className="flex-1 min-w-0 truncate text-sm">{p.name}</span>
                   <span className={`text-[11px] font-semibold rounded-full px-2 py-0.5 shrink-0 ${e.cls}`}>{e.label}</span>
                 </div>
@@ -166,7 +164,7 @@ function DetalleActividad({ activity }) {
   );
 }
 
-export default function ActivityModal({ open, onOpenChange, activity, defaultDate, defaultTime, onSaved }) {
+export default function ActivityModal({ open, onOpenChange, activity, defaultDate, defaultTime, defaultParticipants, onSaved }) {
   const { user } = useAuth();
   useAtrasCierra(open, () => onOpenChange(false)); // «atrás» cierra la ventana, no cambia de pantalla
   // la Sala de Juntas es de Ventas Retail
@@ -217,10 +215,11 @@ export default function ActivityModal({ open, onOpenChange, activity, defaultDat
         setTodoElDia(false);
         setRepKey('none');
         setReglaCustom('');
-        setForm(empty(defaultDate, defaultTime));
+        // desde el perfil de alguien: ya viene invitado y con un título para cambiar
+        setForm({ ...empty(defaultDate, defaultTime), ...(defaultParticipants ? { participant_ids: defaultParticipants, title: 'Reunión' } : {}) });
       }
     }
-  }, [open, activity, defaultDate, defaultTime, user, recarga]);
+  }, [open, activity, defaultDate, defaultTime, defaultParticipants, user, recarga]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 

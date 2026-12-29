@@ -12,6 +12,7 @@ import { NativeSelect } from '@/components/recorridos/RecorridoWizard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import api from '@/lib/api';
+import AvatarPersona from '@/components/AvatarPersona';
 
 // ---- Institutional palette ----
 const C = {
@@ -83,7 +84,7 @@ function AreaNodo({ area, hijas, gente, editable, acciones, todas, nivel = 0 }) 
           <ul className="mt-2 space-y-1.5">
             {miembros.map((u) => (
               <li key={u.id} className="flex items-center gap-2 min-w-0">
-                <img src={u.avatar_url} alt="" className="h-6 w-6 rounded-full border object-cover" />
+                <AvatarPersona persona={u} className="h-8 w-8 border" />
                 <span className="truncate text-[13px] text-foreground">{u.name}</span>
                 <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{u.position}</span>
               </li>

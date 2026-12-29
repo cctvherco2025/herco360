@@ -16,7 +16,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import AvatarPersona from '@/components/AvatarPersona';
+import { useActividadGuardada } from '@/lib/persona';
 
 // Colores fijos para los calendarios del equipo (fuera del componente: es una
 // referencia estable y no entra como dependencia de los hooks).
@@ -146,6 +147,7 @@ export default function Agenda() {
   }, [anchor, team, colorFor]);
 
   useEffect(() => { load(); }, [load]);
+  useActividadGuardada(load); // la que se creó desde el perfil de alguien
   // Refetch visible team calendars when the visible range changes.
   useEffect(() => {
     Object.keys(visible).forEach((id) => { if (visible[id]) fetchMember(id); });
@@ -365,7 +367,7 @@ export default function Agenda() {
                     <button key={m.id} onClick={() => toggleMember(m.id)} data-testid="team-calendar-toggle"
                       className={`w-full flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors ${on ? 'bg-muted/50' : 'hover:bg-muted/40'}`}>
                       <span className="h-3 w-3 rounded-full shrink-0 border-2" style={{ borderColor: color, background: on ? color : 'transparent' }} />
-                      <Avatar className="h-7 w-7 shrink-0"><AvatarImage src={m.avatar_url} /><AvatarFallback>{m.name?.[0]}</AvatarFallback></Avatar>
+                      <AvatarPersona persona={m} className="h-8 w-8" />
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm font-medium truncate">{m.name}</span>
                         <span className="block text-[11px] text-muted-foreground truncate">{m.position}{m.area ? ` · ${m.area}` : ''}</span>
